@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Дүрслэх геометрийн эпюр</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&family=PT+Sans+Narrow:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: зураг зүйн дэвтэр — тайван, нарийн, багшийн жишээ шиг
+   IDEA: ватман цаас дээрх эпюр, бодлого бүр нэг хуудас
+   PICTURE: бодлого бүрийн эпюр өөрөө гол зураг
+   COLOUR and TYPE: цагаан цаас, хар бэх, хариу нь улаан; PT Sans
+   LAYOUT: дээр вариант ба координат, доор 5 хуудас дараалан */
+:root{color-scheme:light dark;--bg:light-dark(#eef0ec,#15181a);--ink:light-dark(#15181a,#e8eae6);--mute:light-dark(#5b625e,#9aa29d);--line:light-dark(#cfd4cd,#2d3336);--card:light-dark(#fff,#1d2124);--red:#c4161c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "PT Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,4.4vw,46px)/1.05 "PT Sans Narrow","PT Sans",sans-serif;margin:0 0 8px;text-wrap:balance}
+h2{font:700 24px/1.15 "PT Sans Narrow","PT Sans",sans-serif;margin:0}
+.lead{color:var(--mute);margin:0 0 20px;max-width:68ch}
+.top{display:grid;grid-template-columns:140px minmax(0,1fr);gap:20px;align-items:end}
+#note4:empty{display:none}#note4{margin:10px 0 0;max-width:70ch}
+label.v{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+select,input{font:16px "PT Sans",sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px}
+select{height:44px;padding:0 12px;font-weight:700;font-size:20px}
+input{width:100%;height:40px;padding:0 6px;text-align:right}
+select:focus,input:focus,button:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+table.c{border-collapse:collapse;width:100%;max-width:620px}
+table.c th{font-weight:700;font-size:14px;color:var(--mute);padding:2px 4px}
+table.c td{padding:2px 3px}
+table.c th:first-child{text-align:left;color:var(--ink);font-size:17px}
+.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:0 0 20px;max-width:760px}
+.tab{margin:0;text-align:left;display:flex;flex-direction:column;gap:2px;padding:12px 16px;min-height:64px;border-radius:10px;border:1.5px solid var(--line)}
+.tab b{font-size:17px}.tab small{color:var(--mute);font-size:13px}
+.tab[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}.tab[aria-pressed=true] small{color:inherit;opacity:.75}
+.nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:20px;padding:6px 14px;font-size:15px;background:var(--card)}
+.nav a:hover{border-color:var(--ink)}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 auto 22px;padding:clamp(14px,2.4vw,26px)}
+.head{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.cond{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.paper{background:#fff;border-radius:6px;padding:8px;overflow-x:auto;border:1px solid #e2e4e0}
+.paper svg{display:block;width:100%;height:auto;margin:0 auto}
+.ans{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:12px}
+.ans b{font-size:20px;color:var(--red);white-space:nowrap}
+.ans span{color:var(--mute);font-size:15px}
+button{font:15px "PT Sans",sans-serif;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;margin-left:auto}
+.note{font-size:13px;color:var(--mute)}
+.steps{margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:light-dark(#f7f8f6,#171a1c)}
+.sbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbar button{margin:0;min-height:40px}.sbar button:disabled{opacity:.4;cursor:default}
+.sbar .cnt{font-weight:700;font-size:15px;margin-left:auto;white-space:nowrap}
+.stext{margin:10px 0 0;font-size:16px;line-height:1.5;min-height:3em}
+.stext b{color:#1a5fd0}
+.steps details{margin-top:8px;font-size:15px}.steps summary{cursor:pointer;color:var(--mute)}
+.steps ol{margin:8px 0 0;padding-left:22px}.steps li{margin:4px 0}.steps li.on{color:#1a5fd0;font-weight:700}
+.paper .now line,.paper .now path,.paper .now polyline,.paper .now polygon.m,.paper .now polygon.t{stroke:#1a5fd0}
+.paper .now text{fill:#1a5fd0}.paper .now circle.pt{stroke:#1a5fd0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:0 0 18px}
+.legend i{display:inline-block;width:28px;height:0;border-top:2.5px solid var(--ink);vertical-align:middle;margin-right:6px}
+.legend i.h{border-top:2px dashed var(--ink)}.legend i.t{border-top:1px solid var(--mute)}.legend i.r{border-top-color:var(--red)}
+html{scroll-padding-top:16px}
+@media(max-width:600px){.top{grid-template-columns:1fr}button{margin-left:0}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Дүрслэх геометр: бие даалтын эпюр</h1>
+  <p class="lead">Бие даалтаа, дараа нь вариантаа сонгоход цэгийн координатыг хүснэгтээс авч, 5 бодлогын байгуулалтыг автоматаар зурж, хариуг тооцоолно. Координатыг гараар засаж бас болно (мм).</p>
+  <div class="tabs" id="tabs" role="group" aria-label="Бие даалт"></div>
+  <div class="top">
+    <label class="v">Вариант<select id="var"></select></label>
+    <table class="c" id="coords"></table>
+  </div>
+  <nav class="nav" id="nav"></nav>
+</div></header>
+<main class="band" style="padding-top:0"><div class="wrap">
+  <div class="legend"><span><i></i>ил шугам</span><span><i class="h"></i>далд шугам</span><span><i class="t"></i>байгуулалтын шугам</span><span><i class="r"></i>бодлогын хариу</span></div>
+  <div id="out"></div>
+  <p class="note">Зурагт ″ = нүүрний проекц (π₂), ′ = хэвтээ проекц (π₁), IV, V = шинэ проекцын хавтгай. Хариуг 3 хэмжээст томьёогоор давхар шалгасан.</p>
+</div></main>
+<script>
+{
+const DATA=[
+[5,20,25,35,0,40,60,15,10,50,40,35],[5,10,20,30,35,0,55,5,30,35,55,35],[5,20,20,35,0,5,50,25,35,45,45,15],[5,20,25,40,45,45,55,0,15,35,25,10],[5,20,20,40,0,5,55,30,35,30,40,15],
+[5,30,25,30,0,40,50,35,5,40,45,35],[5,20,20,35,35,40,55,0,10,30,25,5],[10,0,20,25,30,40,60,10,5,50,25,40],[10,0,20,35,25,5,60,10,30,40,45,40],[10,0,35,25,35,5,55,15,15,40,40,45],
+[10,5,35,35,40,5,60,0,45,40,20,50],[10,10,25,50,0,5,60,40,45,35,35,20],[10,5,20,35,35,45,60,0,5,55,40,25],[5,15,25,35,20,50,55,0,10,30,40,5],[5,5,25,55,45,40,60,10,5,30,35,10],
+[5,25,25,35,0,45,55,20,5,50,35,35],[5,15,30,30,25,5,60,0,5,35,45,45],[5,10,20,40,40,5,55,0,45,25,35,35],[5,15,30,45,50,40,60,0,5,25,20,45],[5,20,30,35,0,50,55,25,5,30,40,35],
+[5,30,15,30,0,40,50,25,5,40,35,35],[5,20,20,45,35,35,60,0,10,35,25,5],[5,25,20,25,0,40,55,25,5,40,35,35],[10,0,25,35,25,5,60,10,45,40,40,50],[5,20,30,40,30,5,50,0,45,25,35,50],
+[10,5,30,60,0,50,50,40,5,40,20,55],[5,25,25,35,0,40,55,30,10,30,40,30],[10,5,30,50,0,40,60,40,5,35,35,45],[5,20,25,30,30,45,55,0,15,35,40,5],[10,0,20,35,30,45,60,15,5,30,45,25]];
+const N=['A','B','C','D','E'];
+const S=(a,b)=>a.map((v,i)=>v-b[i]),Ad=(a,b)=>a.map((v,i)=>v+b[i]),M=(a,k)=>a.map(v=>v*k),Dt=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const Ln=a=>Math.hypot(...a),Nz=a=>M(a,1/(Ln(a)||1)),Cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const Pp=a=>[-a[1],a[0]],Lr=(a,b,t)=>Ad(a,M(S(b,a),t));
+const F=p=>[-p[0],-p[2]],T=p=>[-p[0],p[1]];
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const f1=v=>(Math.round(v*10)/10).toFixed(1).replace('.',',');
+const foot=(p,a,b)=>{const d=S(b,a);return Ad(a,M(d,Dt(S(p,a),d)/Dt(d,d)))};
+// label markup
+const L=(n,mk,s='')=>{const sup=mk==='IV'||mk==='V';let o=n;if(s)o+=`<tspan dy="0.9" font-size="2.5">${s}</tspan>`;
+ o+=sup?`<tspan dy="${s?-2.3:-1.4}" font-size="2.4">${mk}</tspan>`:`<tspan dy="${s?-0.9:0}">${mk}</tspan>`;return o};
+class Fig{
+ constructor(){this.e=[];this.b=[1e9,1e9,-1e9,-1e9];this.s=0;this.steps=[];this.u=null}
+ st(t){this.steps.push((this.pre||'')+t);this.s=this.steps.length-1;return this.s}
+ add(str){this.e.push(`<g data-s="${this.s}"${this.u!=null?` data-u="${this.u}"`:''}>${str}</g>`)}
+ x(p,r=0){const b=this.b;b[0]=Math.min(b[0],p[0]-r);b[1]=Math.min(b[1],p[1]-r);b[2]=Math.max(b[2],p[0]+r);b[3]=Math.max(b[3],p[1]+r)}
+ ln(p,q,c='m'){this.x(p);this.x(q);this.add(`<line x1="${p[0].toFixed(2)}" y1="${p[1].toFixed(2)}" x2="${q[0].toFixed(2)}" y2="${q[1].toFixed(2)}" class="${c}"/>`)}
+ pg(ps,c){ps.forEach(p=>this.x(p));this.add(`<polygon points="${ps.map(p=>p.map(v=>v.toFixed(2)).join(',')).join(' ')}" class="${c}"/>`)}
+ pt(p,c='pt'){this.x(p,1);this.add(`<circle cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="0.65" class="${c}"/>`)}
+ tx(p,html,dir,c='lb'){const d=dir?Nz(dir):[0.7,-0.7];const q=Ad(p,M(d,3.4));this.x(q,3.2);this.add(`<text x="${q[0].toFixed(2)}" y="${q[1].toFixed(2)}" class="${c}">${html}</text>`)}
+ pl(ps,c){ps.forEach(p=>this.x(p));this.add(`<polyline points="${ps.map(p=>p.map(v=>v.toFixed(2)).join(',')).join(' ')}" class="${c}"/>`)}
+ raw(s,p){if(p)this.x(p,3);this.add(s)}
+ arc(c,p0,p1,cl='t'){const r=Ln(S(p0,c));const a0=Math.atan2(p0[1]-c[1],p0[0]-c[0]),a1=Math.atan2(p1[1]-c[1],p1[0]-c[0]);const d=wrap(a1-a0);
+  for(let i=0;i<=8;i++){const a=a0+d*i/8;this.x([c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)])}
+  this.add(`<path d="M${p0[0].toFixed(2)},${p0[1].toFixed(2)} A${r.toFixed(2)},${r.toFixed(2)} 0 0 ${d>0?1:0} ${p1[0].toFixed(2)},${p1[1].toFixed(2)}" class="${cl}"/>`)}
+ rt(v,a,b){const u=M(Nz(S(a,v)),2),w=M(Nz(S(b,v)),2);this.add(`<polyline points="${[Ad(v,u),Ad(Ad(v,u),w),Ad(v,w)].map(p=>p.map(q=>q.toFixed(2)).join(',')).join(' ')}" class="t"/>`)}
+ svg(){const b=this.b,p=4,w=b[2]-b[0]+2*p,h=b[3]-b[1]+2*p;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(b[0]-p).toFixed(1)} ${(b[1]-p).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" style="max-width:${Math.round(w*5.4)}px" font-family="'Times New Roman',Times,serif" data-steps="${encodeURIComponent(JSON.stringify(this.steps))}"><style>
+line,polygon,path,polyline{fill:none;stroke:#111;stroke-linecap:round;stroke-linejoin:round}
+.m{stroke-width:.6}.h{stroke-width:.4;stroke-dasharray:2 1.2}.t{stroke-width:.2}.k{stroke-width:.18;stroke:#666}.ax{stroke-width:.3}
+.c{stroke-width:.2;stroke-dasharray:4 1 .6 1}.r{stroke:#c4161c;stroke-width:.65}.rf{stroke:#c4161c;stroke-width:.6;fill:rgba(196,22,28,.08)}
+.tf{fill:rgba(0,0,0,.035);stroke:none}.dot{fill:#111;stroke:none}.lk{stroke:#c43cc4;stroke-width:.16}.frame{fill:none;stroke:#111;stroke-width:.7}.tb rect,.tb line{fill:none;stroke:#111;stroke-width:.3}.tbt{font-size:2.6px;font-style:normal}.tbb{font-size:3.8px;font-style:normal;font-weight:bold}.hatch{fill:rgba(0,0,0,.09);stroke:none}.rh{stroke:#c4161c;stroke-width:.45;stroke-dasharray:2 1.2}.wf{fill:rgba(40,90,200,.09);stroke:none}
+.pt{fill:#fff;stroke:#111;stroke-width:.25}.pr{fill:#c4161c;stroke:none}
+text{font-size:3.6px;font-style:italic;fill:#111;text-anchor:middle;dominant-baseline:central}.ax-l{font-size:3.3px}.rl{fill:#c4161c;font-size:3.6px;font-weight:bold}.sm{font-size:2.9px;fill:#333}
+</style><rect x="${(b[0]-p).toFixed(1)}" y="${(b[1]-p).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="#fff"/>${this.e.join('')}</svg>`}
+}
+// center for label directions
+const cen=ps=>M(ps.reduce((s,p)=>Ad(s,p),[0,0]),1/ps.length);
+const away=(p,c)=>{const d=S(p,c);return Ln(d)<0.5?[0.7,-0.7]:d};
+const orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+function segX(p,q,r,s){const d=(q[0]-p[0])*(s[1]-r[1])-(q[1]-p[1])*(s[0]-r[0]);if(Math.abs(d)<1e-9)return null;
+ const t=((r[0]-p[0])*(s[1]-r[1])-(r[1]-p[1])*(s[0]-r[0]))/d,u=((r[0]-p[0])*(q[1]-p[1])-(r[1]-p[1])*(q[0]-p[0]))/d;return(t>0.001&&t<0.999&&u>0.001&&u<0.999)?[t,u]:null}
+const EDGES=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
+// visibility of tetrahedron edges in one view. pr: 3D->2D, dp: depth (larger = closer to viewer)
+function vis(P,pr,dp){const Q=P.map(pr),hid=new Set();let comp=null;
+ let inner=-1;
+ for(let i=0;i<4;i++){const o=[0,1,2,3].filter(j=>j!==i).map(j=>Q[j]);const s1=orient(o[0],o[1],Q[i]),s2=orient(o[1],o[2],Q[i]),s3=orient(o[2],o[0],Q[i]);if((s1>0&&s2>0&&s3>0)||(s1<0&&s2<0&&s3<0))inner=i}
+ if(inner>=0){const o=[0,1,2,3].filter(j=>j!==inner);const [a,b,c]=o.map(j=>Q[j]);const ar=orient(a,b,c);
+  const w=[orient(b,c,Q[inner])/ar,orient(c,a,Q[inner])/ar,orient(a,b,Q[inner])/ar];const fd=w[0]*dp(P[o[0]])+w[1]*dp(P[o[1]])+w[2]*dp(P[o[2]]);
+  if(dp(P[inner])<fd)o.forEach(j=>hid.add(inner<j?`${inner}${j}`:`${j}${inner}`));}
+ else{for(const [d1,d2] of [[[0,1],[2,3]],[[0,2],[1,3]],[[0,3],[1,2]]]){const r=segX(Q[d1[0]],Q[d1[1]],Q[d2[0]],Q[d2[1]]);if(!r)continue;
+   const p1=Lr(P[d1[0]],P[d1[1]],r[0]),p2=Lr(P[d2[0]],P[d2[1]],r[1]);const near=dp(p1)>dp(p2);
+   hid.add((near?d2:d1).join(''));comp={X:pr(p1),pn:near?p1:p2,pf:near?p2:p1};}}
+ return{hid,comp}}
+
+function drawPyr(f,P,cfg={}){const Fp=P.map(F),Tp=P.map(T);
+ const vf=vis(P,F,p=>p[1]),vt=vis(P,T,p=>p[2]);
+ const xs=[...Fp,...Tp].map(p=>p[0]);const x0=Math.min(...xs)-16,x1=Math.max(...xs)+8;
+ f.st('Өгөгдсөн A, B, C, D оройг координатаар нь тавина. Нүүрний проекц (x, z) нь x тэнхлэгээс дээш, хэвтээ проекц (x, y) нь доош байна. Нэг цэгийн хоёр проекц нэг босоо холбоос шугам дээр оршино.');
+ f.ln([x0,0],[x1,0],'ax');f.raw(`<text x="${x0-2}" y="-0.2" class="ax-l">x</text><text x="${x0+3}" y="-2.4" class="sm">π₂</text><text x="${x0+3}" y="2.6" class="sm">π₁</text>`,[x0-4,0]);
+ P.forEach((p,i)=>f.ln(Fp[i],Tp[i],'k'));
+ const cf=cen(Fp),ct=cen(Tp);
+ P.forEach((p,i)=>{f.pt(Fp[i]);f.pt(Tp[i]);f.tx(Fp[i],L(N[i],'″'),away(Fp[i],cf));f.tx(Tp[i],L(N[i],'′'),away(Tp[i],ct))});
+ const hn=v=>[...v.hid].map(x=>N[x[0]]+N[x[1]]).join(', ')||'алга';
+ f.st(`Оройнуудыг холбож 6 ирмэгийг хоёр проекцод зурна. Гадна хүрээ (контур) үргэлж ил. Дотор огтлолцсон ирмэгүүдээс бидэнд хол байгаа нь далд бөгөөд тасархайгаар зурна. Далд ирмэг: нүүрэнд ${hn(vf)}, хэвтээд ${hn(vt)}.`);
+ for(const [i,j] of EDGES){f.ln(Fp[i],Fp[j],vf.hid.has(`${i}${j}`)?'h':'m');f.ln(Tp[i],Tp[j],vt.hid.has(`${i}${j}`)?'h':'m')}
+ if(cfg.comp!==false&&(vf.comp||vt.comp)){f.st('Аль ирмэг далд болохыг өрсөлдөгч цэгээр шалгана. Нүүрэн дээр давхцсан 1″≡2″ цэгийн хэвтээ проекцыг харахад y нь их (1′) нь бидэнд ойр тул ил. Хэвтээ дээр давхцсан 3′≡4′ цэгийн нүүрний проекцыг харахад z нь их (3″) нь дээр тул ил. Хаалтанд бичсэн нь далд цэг.')}
+ if(cfg.comp!==false){
+  if(vf.comp){const c=vf.comp;const a=T(c.pn),b=T(c.pf);f.ln(c.X,a,'k');f.ln(c.X,b,'k');f.pt(a);f.pt(b);f.tx(c.X,'1″≡(2″)',away(c.X,cf));f.tx(a,'1′',[1,0.3]);f.tx(b,'2′',[1,0.3])}
+  if(vt.comp){const c=vt.comp;const a=F(c.pn),b=F(c.pf);f.ln(c.X,a,'k');f.ln(c.X,b,'k');f.pt(a);f.pt(b);f.tx(c.X,'3′≡(4′)',away(c.X,ct));f.tx(a,'3″',[1,-0.3]);f.tx(b,'4″',[1,-0.3])}}
+ return{vf,vt}}
+
+// ---------- 1 ----------
+function p1(P){const f=new Fig();const r=drawPyr(f,P);
+ const t=(v,nm)=>{const h=[...v.hid].map(s=>N[s[0]]+N[s[1]]);return `${nm}: ${h.length?'далд — '+h.join(', '):'бүх ирмэг ил'}`};
+ return{svg:f.svg(),ans:'Харагдалт тодорхойлогдлоо',note:t(r.vf,'Нүүрэнд')+'; '+t(r.vt,'Хэвтээд')+'. Өрсөлдөгч цэг: 1,2 (нүүр), 3,4 (хэвтээ).'}}
+
+// pick vertex with middle z among A,B,C; return indices and horizontal (h) data
+function hor(P){const id=[0,1,2].sort((a,b)=>P[a][2]-P[b][2]);const [q,p,r]=[id[0],id[1],id[2]];
+ const dz=P[r][2]-P[q][2];const one=Math.abs(dz)<1e-9?P[r]:Lr(P[q],P[r],(P[p][2]-P[q][2])/dz);return{p,q,r,one}}
+
+// ---------- 2 ----------
+function p2(P){const f=new Fig();const {p,q,r,one}=hor(P);const A=P[p];
+ f.st('ABC талс ба D оройн хоёр проекцыг координатаар нь тавина.');
+ const ang=Math.atan2(one[1]-A[1],one[0]-A[0]);const minY=t=>Math.min(...P.map(v=>{const dx=v[0]-A[0],dy=v[1]-A[1];return A[1]+dx*Math.sin(t)+dy*Math.cos(t)}));
+ const cand=[Math.PI/2,-Math.PI/2].map(t=>wrap(t-ang));const th=minY(cand[0])>=minY(cand[1])?cand[0]:cand[1];
+ const rot=v=>{const dx=v[0]-A[0],dy=v[1]-A[1];return[A[0]+dx*Math.cos(th)-dy*Math.sin(th),A[1]+dx*Math.sin(th)+dy*Math.cos(th),v[2]]};
+ const R=P.map(rot),one1=rot(one);
+ const all=[...P,...R,one,one1];const xs=all.map(v=>-v[0]);const x0=Math.min(...xs)-16,x1=Math.max(...xs)+8;
+ f.ln([x0,0],[x1,0],'ax');f.raw(`<text x="${x0-2}" y="-0.2" class="ax-l">x</text><text x="${x0+3}" y="-2.4" class="sm">π₂</text><text x="${x0+3}" y="2.6" class="sm">π₁</text>`,[x0-4,0]);
+ const tri=[0,1,2],cf=cen(P.slice(0,3).map(F)),ct=cen(P.slice(0,3).map(T));
+ // original
+ f.pg(tri.map(i=>F(P[i])),'m');f.pg(tri.map(i=>T(P[i])),'m');
+ P.forEach((v,i)=>{f.ln(F(v),T(v),'k');f.pt(F(v));f.pt(T(v));if(i!==p){f.tx(F(v),L(N[i],'″'),i===3?[-1,-0.2]:away(F(v),cf));f.tx(T(v),L(N[i],'′'),away(T(v),ct))}});
+ f.st(`ABC-д хэвтээ h шулуун татна. ${N[p]}″ оройгоор x-тэй параллель h″ татаад эсрэг талтай огтлолцох 1″ цэгийг тэмдэглэнэ. Холбоос шугамаар 1′-г олж, h′ = ${N[p]}′1′ зурна.`);
+ // horizontal h
+ const hF0=F(A),hF1=F(one),hx=Math.min(hF0[0],hF1[0])-6;f.ln([hx,hF0[1]],[Math.max(hF0[0],hF1[0])+2,hF0[1]],'t');f.tx([hx,hF0[1]],'h″',[-1,0]);
+ f.ln(T(A),Ad(T(A),M(Nz(S(T(one),T(A))),Ln(S(T(one),T(A)))+6)),'t');f.tx(Ad(T(A),M(Nz(S(T(one),T(A))),Ln(S(T(one),T(A)))+6)),"h′",S(T(one),T(A)));
+ f.pt(F(one));f.pt(T(one));f.tx(F(one),'1″',[0,-1]);f.tx(T(one),'1′',[-1,0.4]);
+ f.st(`Эргэлтийн i тэнхлэгийг ${N[p]} оройгоор π₁-д перпендикуляр (босоо) авна. Нүүрэн дээр i″ босоо шулуун, хэвтээ дээр i′ нь ${N[p]}′ цэгтэй давхцана.`);
+ // axis i
+ const zs=all.map(v=>v[2]);f.ln([F(A)[0],-Math.max(...zs)-6],[F(A)[0],-Math.min(...zs)+3],'c');f.tx([F(A)[0],-Math.max(...zs)-6],'i″',[0,-1]);
+ f.tx(F(A),L(N[p],'″')+'=h″',away(F(A),cf));f.tx(T(A),L(N[p],'′')+'=i′',away(T(A),ct));
+ // rotation arcs & rotated
+ f.st(`Хэвтээ проекц дээр бүх цэгийг i′ төвтэй, ижил ${f1(Math.abs(th*180/Math.PI))}° өнцгөөр эргүүлнэ. Ингэхдээ h′₁ шулуун x тэнхлэгт перпендикуляр болох ёстой. Цэг бүр i′ төвтэй нумын дагуу шилжинэ.`);
+ [q,r,3].forEach(i=>{f.arc(T(A),T(P[i]),T(R[i]));f.pt(T(R[i]));f.tx(T(R[i]),L(N[i],'′','1'),away(T(R[i]),T(A)))});
+ f.arc(T(A),T(one),T(one1));f.ln(T(A),T(one1),'t');f.pt(T(one1));f.tx(T(one1),"1′<tspan dy='0.9' font-size='2.5'>1</tspan>",[1,0]);
+ f.pg([T(A),T(R[q]),T(R[r])],'t');
+ f.st('Босоо тэнхлэгээр эргүүлэхэд цэгүүдийн өндөр (z) өөрчлөгдөхгүй. Тиймээс хуучин нүүрний проекцоос хэвтээ шугам, шинэ хэвтээ проекцоос босоо холбоос татаж, огтлолцол дээр нь шинэ нүүрний проекцыг олно. h нь π₂-д перпендикуляр болсон тул ABC талс нүүрэн дээр нэг шулуун болж харагдана.');
+ [q,r,3].forEach(i=>{f.ln(F(P[i]),F(R[i]),'k');f.ln(T(R[i]),F(R[i]),'k');f.pt(F(R[i]));f.tx(F(R[i]),L(N[i],'″','1'),i===3?[1,0.2]:away(F(R[i]),F(A)))});
+ f.ln(F(one),F(one1),'k');f.ln(T(one1),F(one1),'k');
+ f.pg([F(A),F(R[q]),F(R[r])],'m');
+ // perpendicular from D1" to line
+ const lineA=F(A),lineB=Ln(S(F(R[q]),F(A)))>Ln(S(F(R[r]),F(A)))?F(R[q]):F(R[r]);const K=foot(F(R[3]),lineA,lineB);
+ const n0=Cr(S(P[1],P[0]),S(P[2],P[0]));f.st(`D″₁ цэгээс ABC-ийн шулуун проекцод перпендикуляр буулгана. D″₁K″₁ хэрчим нь өндрийн бодит хэмжээ: ${f1(Math.abs(Dt(S(P[3],P[0]),n0))/Ln(n0))} мм.`);
+ // extend plane line to K if needed
+ f.ln(lineA,K,'t');f.ln(lineB,K,'t');
+ f.ln(F(R[3]),K,'r');f.rt(K,F(R[3]),lineA);f.pt(K,'pr');f.tx(K,"K″<tspan dy='0.9' font-size='2.5'>1</tspan>",Ad(Nz(S(K,F(A))),Nz(Pp(S(F(R[3]),K)))));
+ const n=Cr(S(P[1],P[0]),S(P[2],P[0]));const d=Math.abs(Dt(S(P[3],P[0]),n))/Ln(n);
+ const mid=M(Ad(F(R[3]),K),.5);f.tx(mid,`|D,ABC|=${f1(d)}`,Pp(S(K,F(R[3]))),'rl');
+ return{svg:f.svg(),ans:`|D, ABC| = ${f1(d)} мм`,note:`${N[p]} оройгоор хэвтээ h шулуун (h = ${N[p]}–1) татаж, ${N[p]} оройгоор өнгөрөх хэвтээд проекцлогч i тэнхлэгээр ${f1(Math.abs(th*180/Math.PI))}° эргүүлэв. Ингэхэд ABC нүүрэнд проекцлогч болж, өндөр D″₁K″₁ шууд гарна.`}}
+
+// ---------- 3 ----------
+function p3(P){const f=new Fig();const [A,B,C,D]=P;
+ f.st('AB ба CD ирмэгийн хоёр проекцыг координатаар нь тавина. Эдгээр нь огтлолцдоггүй, параллель биш (солбисон) шулуунууд.');
+ const shiftX=(Q,prev)=>{const mx=Math.max(...prev.map(v=>-v[0])),mn=Math.min(...Q.map(v=>-v[0]));const dx=mx+22-mn;return Q.map(v=>[v[0]-dx,v[1],v[2]])};
+ // stage1: rotate xy about C so CD // x
+ let a=Math.atan2(D[1]-C[1],D[0]-C[0]);let c1=[0,Math.PI].map(t=>wrap(t-a));let t1=Math.abs(c1[0])<Math.abs(c1[1])?c1[0]:c1[1];
+ let S1=P.map(v=>{const dx=v[0]-C[0],dy=v[1]-C[1];return[C[0]+dx*Math.cos(t1)-dy*Math.sin(t1),C[1]+dx*Math.sin(t1)+dy*Math.cos(t1),v[2]]});
+ const my1=Math.min(...S1.map(v=>v[1]));S1=S1.map(v=>[v[0],v[1]-my1+Math.min(...P.map(w=>w[1])),v[2]]);S1=shiftX(S1,P);
+ // stage2: rotate xz about C1 so CD vertical
+ const C1=S1[2],D1=S1[3];a=Math.atan2(D1[2]-C1[2],D1[0]-C1[0]);c1=[Math.PI/2,-Math.PI/2].map(t=>wrap(t-a));const t2=Math.abs(c1[0])<Math.abs(c1[1])?c1[0]:c1[1];
+ let S2=S1.map(v=>{const dx=v[0]-C1[0],dz=v[2]-C1[2];return[C1[0]+dx*Math.cos(t2)-dz*Math.sin(t2),v[1],C1[2]+dx*Math.sin(t2)+dz*Math.cos(t2)]});
+ const mz=Math.min(...S2.map(v=>v[2])),mz1=Math.min(...S1.map(v=>v[2]));S2=S2.map(v=>[v[0],v[1],v[2]-mz+Math.max(mz1,3)]);S2=shiftX(S2,S1);
+ const st=[P,S1,S2];
+ const xs=P.map(v=>-v[0]);const x0=Math.min(...xs)-16,x1=Math.max(...xs)+8;
+ f.ln([x0,0],[x1,0],'ax');f.raw(`<text x="${x0-2}" y="-0.2" class="ax-l">x</text><text x="${x0+3}" y="-2.4" class="sm">π₂</text><text x="${x0+3}" y="2.6" class="sm">π₁</text>`,[x0-4,0]);
+ st.forEach((Q,k)=>{const s=k?String(k):'';
+  if(k===1){f.st('1-р шилжүүлэлт. Хэвтээ проекцыг хэлбэр, хэмжээг нь өөрчлөхгүйгээр (хуулж) шилжүүлэн C′₁D′₁-г x тэнхлэгт параллель болгоно. A′B′ мөн хамт шилжинэ. Цэгүүдийн өндөр (z) өөрчлөгдөхгүй тул хуучин нүүрний проекцоос хэвтээ шугам татаж, шинэ нүүрний проекцыг олно. Одоо CD нь нүүрний түвшний шулуун болсон.');P.forEach((v,i)=>f.ln(F(v),F(S1[i]),'k'))}
+  if(k===2){f.st('2-р шилжүүлэлт. Нүүрний проекцыг хэлбэрийг нь өөрчлөхгүйгээр шилжүүлж, C″₂D″₂-г x-д перпендикуляр (босоо) болгоно. y хэвээр үлдэх тул хуучин хэвтээ проекцоос хэвтээ шугам татаж, шинэ хэвтээ проекцыг олно. CD хэвтээд проекцлогч болж, C′₂=D′₂ нэг цэгт буусан.');S1.forEach((v,i)=>f.ln(T(v),T(S2[i]),'k'))}const cf=cen(Q.map(F)),ct=cen(Q.map(T));
+  Q.forEach((v,i)=>{f.ln(F(v),T(v),'k');f.pt(F(v));f.pt(T(v));
+   if(!(k===2&&i===3)){f.tx(F(v),L(N[i],'″',s),away(F(v),cf))}
+   if(!(k===2&&i>=2))f.tx(T(v),L(N[i],'′',s),away(T(v),ct))});
+  f.ln(F(Q[0]),F(Q[1]),'m');f.ln(T(Q[0]),T(Q[1]),'m');f.ln(F(Q[2]),F(Q[3]),'m');f.ln(T(Q[2]),T(Q[3]),'m');
+  if(k===2)f.tx(F(Q[3]),L('D','″','2'),away(F(Q[3]),cf))});
+ // result in stage 2
+ const [A2,B2,C2]=S2;const d2=[B2[0]-A2[0],B2[1]-A2[1]];const tt=((C2[0]-A2[0])*d2[0]+(C2[1]-A2[1])*d2[1])/(d2[0]**2+d2[1]**2);
+ const K=Lr(A2,B2,tt),Lp=[C2[0],C2[1],K[2]];
+ {const n=Cr(S(B,A),S(D,C));f.st(`C′₂=D′₂ цэгээс A′₂B′₂ шулуунд перпендикуляр буулгана. L′₂K′₂ нь AB ба CD-ийн хоорондох хамгийн богино зайн бодит хэмжээ: ${f1(Math.abs(Dt(S(C,A),n))/Ln(n))} мм. Нүүрэн дээр L″₂K″₂ нь x-тэй параллель байна.`)}
+ if(tt<0||tt>1){f.ln(T(tt<0?A2:B2),T(K),'t');f.ln(F(tt<0?A2:B2),F(K),'t')}
+ f.ln(T(Lp),T(K),'r');f.ln(F(Lp),F(K),'r');f.ln(T(K),F(K),'k');f.pt(T(K),'pr');f.pt(F(K),'pr');f.pt(F(Lp),'pr');f.rt(T(K),T(Lp),T(A2));
+ const ct=cen(S2.map(T));f.tx(T(C2),"C′<tspan dy='0.9' font-size='2.5'>2</tspan><tspan dy='-0.9'>=D′</tspan><tspan dy='0.9' font-size='2.5'>2</tspan><tspan dy='-0.9'>=L′</tspan><tspan dy='0.9' font-size='2.5'>2</tspan>",away(T(C2),T(K)));
+ f.tx(T(K),"K′<tspan dy='0.9' font-size='2.5'>2</tspan>",away(T(K),ct));f.tx(F(K),"K″<tspan dy='0.9' font-size='2.5'>2</tspan>",[0,1]);f.tx(F(Lp),"L″<tspan dy='0.9' font-size='2.5'>2</tspan>",[-1,0.6]);
+ const n=Cr(S(B,A),S(D,C));const d=Math.abs(Dt(S(C,A),n))/Ln(n);
+ f.tx(M(Ad(T(Lp),T(K)),.5),`|AB,CD|=${f1(d)}`,Pp(S(T(K),T(Lp))),'rl');
+ return{svg:f.svg(),ans:`|AB, CD| = ${f1(d)} мм`,note:'1-р шилжүүлэлтээр CD-г хэвтээ проекц дээр x-тэй параллель (нүүрний түвшний) болгож, 2-р шилжүүлэлтээр нүүрэн дээр босоо (хэвтээд проекцлогч) болгов. C′₂=D′₂ цэгээс A′₂B′₂ хүртэлх перпендикуляр нь хариу.'}}
+
+// ---------- 4 ----------
+function p4(P){const f=new Fig();drawPyr(f,P,{comp:false});
+ const Fp=P.map(F),Tp=P.map(T);const exist=[...Fp,...Tp];
+ const bb=ps=>[Math.min(...ps.map(p=>p[0])),Math.min(...ps.map(p=>p[1])),Math.max(...ps.map(p=>p[0])),Math.max(...ps.map(p=>p[1]))];
+ const ov=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
+ const pick=(opts)=>{const E=bb(exist),ec=cen(exist);return opts.map(o=>({o,s:ov(bb(o.pts),E)*1000-Ln(S(cen(o.pts),ec))})).sort((a,b)=>a.s-b.s)[0].o};
+ const change=(K,s,u,nn,ref)=>{const off=Math.max(...K.map(k=>Dt(S(k,ref),nn)))+10;const O=Ad(ref,M(nn,off));return{O,u,n:nn,pts:K.map((k,i)=>Ad(Ad(O,M(u,Dt(S(k,O),u))),M(nn,s[i])))}};
+ // step1: kept top, dropped front; s = z
+ const s1=P.map(p=>p[2]);const u1=Nz(S(Tp[1],Tp[0]));
+ const st1=pick([1,-1].map(sg=>change(Tp,s1,u1,M(Pp(u1),sg),Tp[0])));exist.push(...st1.pts);
+ // step2: kept IV, dropped top with axis x1; s = distance of top pt from x1 toward top side
+ const s2=Tp.map(t=>Dt(S(t,st1.O),M(st1.n,-1)));const IV=st1.pts;const ab=Nz(S(IV[1],IV[0]));
+ const st2=pick([1,-1].map(sg=>change(IV,s2,Pp(ab),M(ab,sg),IV[0])));const V=st2.pts;
+ // axes
+ const axis=(st,K,lab,o,nw)=>{const ts=[...K,...st.pts].map(p=>Dt(S(p,st.O),st.u));const a=Ad(st.O,M(st.u,Math.min(...ts)-8)),b=Ad(st.O,M(st.u,Math.max(...ts)+8));f.ln(a,b,'ax');
+  f.tx(b,lab,st.u,'ax-l');f.raw('',a);const e=Ad(b,M(st.u,-3));f.tx(e,o,M(st.n,-1),'sm');f.tx(e,nw,st.n,'sm')};
+ f.st('1-р солилт. Шинэ π₄ хавтгайг AB ирмэгт параллель авна, тиймээс шинэ x₁ тэнхлэг A′B′-тэй параллель. Хэвтээ проекц бүрээс x₁-д перпендикуляр холбоос татна. x тэнхлэгээс нүүрний проекц хүртэлх зайг (z) x₁-ээс хэмжиж тавина. AᴵⱽBᴵⱽ нь AB-ийн бодит урт.');
+ axis(st1,Tp,'x₁','π₁','π₄');P.forEach((p,i)=>f.ln(Tp[i],IV[i],'k'));
+ const faces=[[0,1],[0,2],[1,2],[0,3],[1,3]];
+ faces.forEach(([i,j])=>f.ln(IV[i],IV[j],'m'));f.ln(IV[2],IV[3],'t');
+ const c4=cen(IV);IV.forEach((p,i)=>{f.pt(p);f.tx(p,L(N[i],'IV'),away(p,c4))});
+ f.st('2-р солилт. π₅ хавтгайг AB-д перпендикуляр авна, тиймээс x₂ тэнхлэг AᴵⱽBᴵⱽ-д перпендикуляр. π₄ дээрх проекц бүрээс x₂-д перпендикуляр холбоос татна. x₁-ээс хэвтээ проекц хүртэлх зайг x₂-оос хэмжиж тавина. AB нэг цэг (Aⱽ=Bⱽ) болж, ABC ба ABD талс хоёр шулуун болж харагдана.');
+ axis(st2,IV,'x₂','π₄','π₅');P.forEach((p,i)=>f.ln(IV[i],V[i],'k'));
+ f.ln(V[0],V[2],'m');f.ln(V[0],V[3],'m');f.ln(V[2],V[3],'t');V.forEach((p,i)=>f.pt(p));
+ const c5=cen(V);f.tx(V[0],`A<tspan dy="-1.4" font-size="2.4">V</tspan><tspan dy="1.4">=B</tspan><tspan dy="-1.4" font-size="2.4">V</tspan>`,away(V[0],cen([V[2],V[3]])));
+ f.tx(V[2],L('C','V'),S(V[2],V[0]));f.tx(V[3],L('D','V'),S(V[3],V[0]));
+ {const e=Nz(S(P[1],P[0]));const pc=S(S(P[2],P[0]),M(e,Dt(S(P[2],P[0]),e))),pd=S(S(P[3],P[0]),M(e,Dt(S(P[3],P[0]),e)));f.st(`CⱽAⱽDⱽ өнцөг нь ABC ба ABD талсын хоорондох хоёр талст өнцгийн бодит хэмжээ: ${f1(Math.acos(Math.max(-1,Math.min(1,Dt(Nz(pc),Nz(pd)))))*180/Math.PI)}°.`)}
+ // angle arc
+ const rr=Math.min(Ln(S(V[2],V[0])),Ln(S(V[3],V[0])))*0.55;const a0=Ad(V[0],M(Nz(S(V[2],V[0])),rr)),a1=Ad(V[0],M(Nz(S(V[3],V[0])),rr));f.arc(V[0],a0,a1,'r');
+ const e=Nz(S(P[1],P[0]));const pc=S(S(P[2],P[0]),M(e,Dt(S(P[2],P[0]),e))),pd=S(S(P[3],P[0]),M(e,Dt(S(P[3],P[0]),e)));const ang=Math.acos(Math.max(-1,Math.min(1,Dt(Nz(pc),Nz(pd)))))*180/Math.PI;
+ const bis=Nz(Ad(Nz(S(V[2],V[0])),Nz(S(V[3],V[0]))));f.tx(Ad(V[0],M(bis,rr+2)),`${f1(ang)}°`,bis,'rl');
+ return{svg:f.svg(),ans:`∠(ABC, ABD) = ${f1(ang)}°`,note:'π₄ ∥ AB (x₁ ∥ A′B′) болгож AB-г түвшний байрлалд, дараа нь π₅ ⊥ AB (x₂ ⊥ AᴵⱽBᴵⱽ) болгож проекцлогч байрлалд оруулав. Хоёр талс π₅ дээр шулуун болж, өнцөг шууд гарна.'}}
+
+// ---------- 5 ----------
+function p5(P){
+ const opts=[];
+ for(const lv of [2,1])for(const sg of [1,-1]){const o=lv===2?1:2;const id=[0,1,2].sort((a,b)=>P[a][lv]-P[b][lv]);const [q,p,r]=id;
+  const A=P[p],d=P[r][lv]-P[q][lv];const one=Math.abs(d)<1e-9?P[r]:Lr(P[q],P[r],(A[lv]-P[q][lv])/d);
+  const hd=Nz([one[0]-A[0],one[o]-A[o]]);if(Ln([one[0]-A[0],one[o]-A[o]])<1e-6)continue;const res={};
+  for(const i of [q,r]){const X=P[i];const tt=(X[0]-A[0])*hd[0]+(X[o]-A[o])*hd[1];const O2=[A[0]+hd[0]*tt,A[o]+hd[1]*tt];const rt=Math.hypot(X[0]-O2[0],X[o]-O2[1]);
+   const dz=X[lv]-A[lv],R=Math.hypot(rt,dz);const w=rt<1e-9?[-hd[1],hd[0]]:[(X[0]-O2[0])/rt*sg,(X[o]-O2[1])/rt*sg];
+   const mk=(u,v)=>{const z=[0,0,0];z[0]=u;z[o]=v;z[lv]=A[lv];return z};res[i]={O:mk(O2[0],O2[1]),dz,X1:mk(O2[0]+w[0]*R,O2[1]+w[1]*R)}}
+  const sc=Math.min(res[q].X1[o],res[r].X1[o]);opts.push({lv,o,p,q,r,one,hd,res,sc:sc+(lv===2?1000:0)})}
+ const {lv,o,p,q,r,one,hd,res}=opts.sort((a,b)=>b.sc-a.sc)[0];const A=P[p];
+ const TV=lv===2?T:F,OV=lv===2?F:T,mt=lv===2?'′':'″',mo=lv===2?'″':'′',ln=lv===2?'h':'f',dl=lv===2?'Z':'Y';
+ const f=new Fig();f.st('ABC талсын хоёр проекцыг координатаар нь тавина.');
+ const pts=[...P.slice(0,3),res[q].X1,res[r].X1,res[q].O,res[r].O];
+ const xs=pts.map(v=>-v[0]);const x0=Math.min(...xs)-16,x1=Math.max(...xs)+8;
+ f.ln([x0,0],[x1,0],'ax');f.raw(`<text x="${x0-2}" y="-0.2" class="ax-l">x</text><text x="${x0+3}" y="-2.4" class="sm">π₂</text><text x="${x0+3}" y="2.6" class="sm">π₁</text>`,[x0-4,0]);
+ const tri=[0,1,2];f.pg(tri.map(i=>F(P[i])),'m');f.pg(tri.map(i=>T(P[i])),'m');
+ const cf=cen(tri.map(i=>F(P[i]))),ct=cen(tri.map(i=>T(P[i]))),cT=lv===2?ct:cf,cO=lv===2?cf:ct;
+ tri.forEach(i=>{f.ln(F(P[i]),T(P[i]),'k');f.pt(F(P[i]));f.pt(T(P[i]));f.tx(F(P[i]),L(N[i],'″'),away(F(P[i]),cf));f.tx(T(P[i]),L(N[i],'′'),away(T(P[i]),ct))});
+ f.st(`${N[p]} оройгоор түвшний ${ln} шулуун татна: ${ln}${mo} нь x-тэй параллель, эсрэг тал дээр 1 цэг олдоно. Энэ ${ln} шулуун нь эргэлтийн тэнхлэг болно.`);
+ // level line in other view: constant coordinate
+ const yo=OV(A)[1];const lx0=Math.min(...xs)-4;f.ln([lx0,yo],[Math.max(...xs)+2,yo],'t');f.tx([lx0,yo],ln+mo,[-1,0]);
+ // level line in true view
+ const hs=pts.map(v=>(v[0]-A[0])*hd[0]+(v[o]-A[o])*hd[1]);const at=t=>{const z=[0,0,0];z[0]=A[0]+hd[0]*t;z[o]=A[o]+hd[1]*t;z[lv]=A[lv];return TV(z)};
+ const h0=at(Math.min(...hs)-5),h1=at(Math.max(...hs)+5);f.ln(h0,h1,'t');const he=h0[0]<h1[0]?h0:h1;f.tx(he,ln+mt,S(he,he===h0?h1:h0));
+ f.pt(F(one));f.pt(T(one));f.ln(F(one),T(one),'k');f.tx(OV(one),'1'+mo,[0,lv===2?1:-1]);f.tx(TV(one),'1'+mt,Pp(S(h1,h0)));
+ const side=lv===2?1:-1;
+ [q,r].forEach((i,k)=>{const o2=res[i];const nm=N[i],on=k?'Q':'O';const X=P[i];
+  f.st(`${nm} цэгийг эргүүлнэ. ${nm}${mt}-ээс ${ln}${mt}-д перпендикуляр γ шулуун татна, цэг энэ шулууны дагуу шилжинэ. Огтлолцол ${on}${mt} нь эргэлтийн төв. Радиусын бодит хэмжээг тэгш өнцөгт гурвалжнаар олно: нэг катет ${nm}${mt}${on}${mt}, нөгөө катет Δ${dl} (нөгөө проекцоос авсан өндрийн зөрүү). Гипотенуз ${on}${mt}${nm}* нь радиус. Үүнийг ${on}${mt} төвтэй нумаар γ дээр буулгаж ${nm}${mt}₁-г олно.`);
+  const Ot=TV(o2.O),Xt=TV(X),X1t=TV(o2.X1);
+  const far=Ad(Ot,M(Nz(S(X1t,Ot)),Ln(S(X1t,Ot))+5));const back=Ad(Ot,M(Nz(S(Ot,X1t)),Ln(S(Xt,Ot))<Ln(S(X1t,Ot))?3:Ln(S(Xt,Ot))+3));
+  f.ln(back,far,'c');f.tx(far,`γ${mt}<tspan dy="0.9" font-size="2.5">${nm}</tspan>`,S(far,Ot));f.rt(Ot,Xt,h1);
+  const u=Nz(S(h1,h0));const c1=Ad(Xt,M(u,Math.abs(o2.dz))),c2=Ad(Xt,M(u,-Math.abs(o2.dz)));const Xs=Ln(S(c1,cT))>Ln(S(c2,cT))?c1:c2;
+  f.ln(Xt,Xs,'t');f.ln(Ot,Xs,'t');f.pt(Xs);f.tx(Xs,`${nm}*`,S(Xs,Xt));f.tx(M(Ad(Xt,Xs),.5),`Δ${dl}<tspan dy="0.9" font-size="2.3">${nm}</tspan>`,Pp(S(Xs,Xt)),'sm');
+  f.arc(Ot,Xs,X1t);f.pt(Ot);f.tx(Ot,on+mt,away(Ot,Xt));
+  f.pt(X1t,'pr');f.tx(X1t,L(nm,mt,'1'),S(X1t,Ot));
+  const Oo=OV(o2.O),X1o=OV(o2.X1);f.ln(Ot,Oo,'k');f.pt(Oo);f.tx(Oo,on+mo,[0,side]);f.ln(X1t,X1o,'k');f.pt(X1o);f.tx(X1o,L(nm,mo,'1'),[0,-side])});
+ const tr=[A,res[q].X1,res[r].X1];const sd=k=>Ln(S(tr[k],tr[(k+1)%3]));
+ const ar=Ln(Cr(S(P[1],P[0]),S(P[2],P[0])))/2;
+ f.st(`${N[p]}${mt}, ${N[q]}${mt}₁, ${N[r]}${mt}₁ цэгүүдийг холбоход ABC талсын бодит хэмжээ гарна. Талууд: ${f1(sd(0))}, ${f1(sd(1))}, ${f1(sd(2))} мм; талбай S = ${f1(ar)} мм².`);
+ f.pg([TV(A),TV(res[q].X1),TV(res[r].X1)],'rf');
+ f.tx(cen(tr.map(TV)),`|ABC|`,[0,0],'rl');
+ const nm=k=>[N[p],N[q],N[r]][k];
+ return{svg:f.svg(),ans:`S = ${f1(ar)} мм²`,note:`${N[p]} оройгоор ${lv===2?'хэвтээ h':'нүүрний f'} шулуун татаж, ABC-г ${ln}-ээр эргүүлж ${lv===2?'хэвтээ':'нүүрний'} түвшний байрлалд оруулав. Бодит хэмжээ: ${nm(0)}${nm(1)} = ${f1(sd(0))}, ${nm(1)}${nm(2)} = ${f1(sd(1))}, ${nm(2)}${nm(0)} = ${f1(sd(2))} мм. Эргэх радиусыг тэгш өнцөгт гурвалжны аргаар олов.`}}
+
+const PROB=[
+ ['1-р бодлого','Пирамидыг байгуулж, ирмэгийн харагдалтыг (ил, далд) өрсөлдөгч цэгээр тодорхойл.',p1],
+ ['2-р бодлого','Проекцлогч шулуунаар эргүүлэх аргаар D оройгоос ABC талсад буулгасан өндрийн хэмжээ.',p2],
+ ['3-р бодлого','Хавтгайтай параллель шилжүүлэх аргаар AB ба CD ирмэгийн хоорондох зай.',p3],
+ ['4-р бодлого','Проекцын хавтгай солих аргаар ABC ба ABD талсын хоорондох өнцөг.',p4],
+ ['5-р бодлого','Түвшний шулуунаар эргүүлэх аргаар ABC талсын бодит хэмжээ.',p5]];
+
+// ================= Бие даалт: Цэг, шулуун, хавтгай =================
+const DATA2=[
+[117,90,9,52,25,79,0,83,48,68,110,85,135,19,36],[120,90,10,50,25,80,0,85,50,70,110,85,135,20,35],[115,90,10,52,25,80,0,80,45,65,105,80,130,18,35],
+[120,92,10,50,20,75,0,80,46,70,115,85,135,20,32],[117,9,90,52,79,25,0,48,83,68,85,110,135,36,19],[115,7,85,50,80,25,0,50,85,70,85,110,135,20,20],
+[120,10,90,48,82,20,0,52,82,65,80,110,130,38,20],[116,8,88,50,78,25,0,46,80,70,85,108,135,36,20],[115,10,92,50,80,25,0,50,85,70,85,110,135,35,20],
+[18,10,90,83,79,25,135,48,83,67,85,110,0,36,19],[20,12,92,85,80,20,135,50,85,70,85,110,0,35,20],[15,10,85,80,80,20,130,50,80,70,80,108,0,35,20],
+[16,12,88,85,80,25,130,50,80,75,85,110,0,30,15],[18,12,85,85,80,25,135,50,80,70,85,110,0,35,20],[18,90,10,83,25,79,135,83,48,67,110,85,0,19,36],
+[18,40,75,83,117,6,135,47,38,67,20,0,0,111,48],[18,75,40,83,6,107,135,38,47,67,0,20,0,48,111],[20,40,10,85,110,80,135,48,48,70,20,85,0,110,35],
+[20,10,40,85,80,110,135,48,48,70,85,20,0,35,110],[117,40,9,52,111,79,0,47,48,68,20,85,135,111,36],[122,40,75,50,110,8,0,50,40,90,20,0,115,80,55],
+[130,40,80,60,120,120,0,80,40,0,20,130,130,80,60],[140,90,100,70,20,10,10,130,100,110,130,10,0,30,110],[140,60,30,90,0,140,10,10,90,130,110,80,0,10,10],
+[130,130,60,160,30,100,20,120,20,85,130,120,10,40,20],[18,40,9,83,111,79,135,47,48,67,20,85,0,111,36],[18,9,40,83,79,111,135,48,47,67,85,20,0,36,111],
+[114,80,15,50,20,65,0,80,45,60,105,75,130,14,32],[16,10,80,82,65,20,135,40,80,64,80,110,0,30,15],[18,40,7,78,110,75,130,42,45,62,18,80,0,108,30]];
+
+// infinite 2D line intersection: returns [t on p-q, u on r-s] or null
+function lx(p,q,r,s){const d=(q[0]-p[0])*(s[1]-r[1])-(q[1]-p[1])*(s[0]-r[0]);if(Math.abs(d)<1e-9)return null;
+ return[((r[0]-p[0])*(s[1]-r[1])-(r[1]-p[1])*(s[0]-r[0]))/d,((r[0]-p[0])*(q[1]-p[1])-(r[1]-p[1])*(q[0]-p[0]))/d]}
+const SIDES=[[0,1],[1,2],[2,0]];
+// where does 2D line (through p,q in view pr) meet the triangle sides; returns up to 2 [3D point, side, u]
+function cutSides(P,pr,p,q){const r=[];for(const [i,j] of SIDES){const x=lx(p,q,pr(P[i]),pr(P[j]));if(x)r.push({pt:Lr(P[i],P[j],x[1]),s:[i,j],u:x[1],t:x[0]})}
+ const inn=r.filter(o=>o.u>=-1e-6&&o.u<=1+1e-6);const pool=inn.length>=2?inn:r.sort((a,b)=>Math.abs(a.u-.5)-Math.abs(b.u-.5));
+ const out=[];for(const o of pool){if(!out.some(z=>Ln(S(z.pt,o.pt))<1e-6))out.push(o);if(out.length===2)break}return out}
+// extend segment in 2D to include point
+const ext=(a,b,pts,c,f)=>{const d=S(b,a),L2=Dt(d,d);let t0=0,t1=1;pts.forEach(p=>{const t=Dt(S(p,a),d)/L2;t0=Math.min(t0,t);t1=Math.max(t1,t)});if(t0<0)f.ln(Lr(a,b,t0),a,c);if(t1>1)f.ln(b,Lr(a,b,t1),c)};
+const plane=P=>({o:P[0],n:Cr(S(P[1],P[0]),S(P[2],P[0]))});
+const inTri=(q,a,b,c)=>{const s1=orient(a,b,q),s2=orient(b,c,q),s3=orient(c,a,q);return(s1>0&&s2>0&&s3>0)||(s1<0&&s2<0&&s3<0)};
+// draw a line segment p0-p1 (3D) in view, hidden behind triangle ABC where it is behind the plane
+function segVis(f,P,a,b,pr,dp,cls='m'){const pl=plane(P),tri=[0,1,2].map(i=>pr(P[i]));const ts=[0,1];
+ const den=Dt(pl.n,S(b,a));if(Math.abs(den)>1e-9){const t=Dt(pl.n,S(pl.o,a))/den;if(t>0&&t<1)ts.push(t)}
+ for(const [i,j] of SIDES){const x=segX(pr(a),pr(b),tri[i],tri[j]);if(x)ts.push(x[0])}ts.sort((x,y)=>x-y);
+ for(let k=0;k<ts.length-1;k++){if(ts[k+1]-ts[k]<1e-6)continue;const m=Lr(a,b,(ts[k]+ts[k+1])/2),q=pr(m);let hid=false;
+  if(inTri(q,...tri)){const w=[orient(tri[1],tri[2],q),orient(tri[2],tri[0],q),orient(tri[0],tri[1],q)];const s=w[0]+w[1]+w[2];const pp=Ad(Ad(M(P[0],w[0]/s),M(P[1],w[1]/s)),M(P[2],w[2]/s));hid=dp(m)<dp(pp)}
+  f.ln(pr(Lr(a,b,ts[k])),pr(Lr(a,b,ts[k+1])),hid?'h':cls)}}
+function base2(f,P,idx,opt={}){f.st(`Өгөгдсөн ${idx.map(i=>N[i]).join(', ')} цэгүүдийг координатаар нь тавина: нүүрний проекц (x, z) x тэнхлэгээс дээш, хэвтээ проекц (x, y) доош. ABC гурвалжин нь α хавтгайг өгнө.`);const xs=idx.map(i=>-P[i][0]).concat(opt.more||[]);const x0=Math.min(...xs)-16,x1=Math.max(...xs)+8;
+ f.ln([x0,0],[x1,0],'ax');f.raw(`<text x="${x0-2}" y="-0.2" class="ax-l">x</text><text x="${x0+3}" y="-2.4" class="sm">π₂</text><text x="${x0+3}" y="2.6" class="sm">π₁</text>`,[x0-4,0]);
+ const tri=[0,1,2];f.pg(tri.map(i=>F(P[i])),'tf');f.pg(tri.map(i=>T(P[i])),'tf');f.pg(tri.map(i=>F(P[i])),'m');f.pg(tri.map(i=>T(P[i])),'m');
+ const cf=cen(tri.map(i=>F(P[i]))),ct=cen(tri.map(i=>T(P[i])));
+ idx.forEach(i=>{f.ln(F(P[i]),T(P[i]),'k');f.pt(F(P[i]));f.pt(T(P[i]));f.tx(F(P[i]),L(N[i],'″'),away(F(P[i]),cf));f.tx(T(P[i]),L(N[i],'′'),away(T(P[i]),ct))});
+ return{cf,ct}}
+// level lines of plane: h through vertex of middle z, f through vertex of middle y
+function lev(P,k){const id=[0,1,2].sort((a,b)=>P[a][k]-P[b][k]);const [q,p,r]=id;const d=P[r][k]-P[q][k];const pt=Math.abs(d)<1e-9?P[r]:Lr(P[q],P[r],(P[p][k]-P[q][k])/d);return{v:p,pt,side:[q,r]}}
+function drawLev(f,P,o,k,nm,num){const a=P[o.v],b=o.pt;const pr1=k===2?F:T,pr2=k===2?T:F;const mk1=k===2?'″':'′',mk2=k===2?'′':'″';
+ // projection that is parallel to x
+ const a1=pr1(a),b1=pr1(b);const dx=Math.sign(b1[0]-a1[0])||1;f.ln(Ad(a1,[-dx*6,0]),Ad(b1,[dx*8,0]),'t');f.tx(Ad(b1,[dx*8,0]),nm+mk1,[dx,0]);
+ const a2=pr2(a),b2=pr2(b),u=Nz(S(b2,a2));f.ln(Ad(a2,M(u,-6)),Ad(b2,M(u,8)),'t');f.tx(Ad(b2,M(u,8)),nm+mk2,u);
+ f.ln(b1,b2,'k');f.pt(b1);f.pt(b2);f.tx(b1,num+mk1,[-dx*.4,k===2?-1:1]);f.tx(b2,num+mk2,Pp(u))}
+
+function q1(P,g){const f=g||new Fig();const [A,B,C,D,E]=P;const pl=plane(P);const t=Dt(pl.n,S(pl.o,D))/Dt(pl.n,S(E,D));const K=Lr(D,E,t);
+ if(!g)base2(f,P,[0,1,2,3,4],{more:[-K[0]]});
+ // pick view where DE crosses the triangle best
+ const sc=pr=>{const c=cutSides(P,pr,pr(D),pr(E));const inn=c.filter(o=>o.u>=0&&o.u<=1).length;return{c,v:inn*1000+(c.length===2?Ln(S(pr(c[0].pt),pr(c[1].pt))):0)}};
+ const sF=sc(F),sT=sc(T);const useT=sT.v>sF.v;const pr=useT?T:F,ot=useT?F:T,m1=useT?'′':'″',m2=useT?'″':'′',cs=(useT?sT:sF).c;
+ const vw=useT?'хэвтээд':'нүүрэнд';
+ const s2=f.st(`DE шулууныг зурж, түүнийг дайруулан ${vw} проекцлогч γ туслах хавтгай авна. γ${m1} нь D${m1}E${m1}-тэй давхцана.`);
+ f.u=s2+3;f.ln(F(D),F(E),'m');f.ln(T(D),T(E),'m');f.u=null;
+ const gp=Ad(pr(E),M(Nz(S(pr(E),pr(D))),10));f.ln(pr(E),gp,'t');f.tx(gp,`γ${m1}=(DE)${m1}`,S(gp,pr(E)));
+ f.st(`γ хавтгай гурвалжны талуудыг 1, 2 цэгт огтолно. 1${m1}, 2${m1}-г тэмдэглээд холбоос шугамаар 1${m2}, 2${m2}-г харгалзах талууд дээр олно. l${m2} = 1${m2}2${m2} нь α ба γ-гийн огтлолцлын шулуун.`);
+ cs.forEach((o,k)=>{const nm=String(k+1);ext(F(P[o.s[0]]),F(P[o.s[1]]),[F(o.pt)],'t',f);ext(T(P[o.s[0]]),T(P[o.s[1]]),[T(o.pt)],'t',f);f.ln(F(o.pt),T(o.pt),'k');f.pt(F(o.pt));f.pt(T(o.pt));f.tx(F(o.pt),nm+'″',[0.6,-1]);f.tx(T(o.pt),nm+'′',[0.6,1])});
+ if(cs.length===2){const a=ot(cs[0].pt),b=ot(cs[1].pt);f.ln(a,b,'t');ext(a,b,[ot(K)],'t',f);const q=Ln(S(a,ot(K)))<Ln(S(b,ot(K)))?b:a;f.tx(q,'l'+m2,S(q,ot(K)))}
+ f.st(`l${m2} ба D${m2}E${m2}-ийн огтлолцол нь K${m2}. Холбоос шугамаар K${m1}-г олно. K(${f1(K[0])}; ${f1(K[1])}; ${f1(K[2])}) нь DE ∩ α.`);
+ f.ln(T(K),F(K),'k');f.pt(F(K),'pr');f.pt(T(K),'pr');f.tx(F(K),'K″',[1,-0.4],'rl');f.tx(T(K),'K′',[1,0.4],'rl');
+ f.st('Харагдалтыг тогтооно. DE гурвалжинтай давхцаж харагдах хэсэгт өрсөлдөгч цэгээр аль нь урд байгааг шалгана. K цэгээс нэг тал нь ил, гурвалжны ард орсон тал нь далд тул тасархай зураасаар зурна.');
+ segVis(f,P,D,E,F,p=>p[1]);segVis(f,P,D,E,T,p=>p[2]);ext(F(D),F(E),[F(K)],'t',f);ext(T(D),T(E),[T(K)],'t',f);
+ return{svg:f.svg(),ans:`K(${f1(K[0])}; ${f1(K[1])}; ${f1(K[2])})`,note:`DE шулууныг дайруулж ${vw} проекцлогч γ туслах хавтгай авав (γ${m1} = D${m1}E${m1}). γ нь гурвалжны талуудыг 1, 2 цэгт огтолно; l = α ∩ γ = 1–2. ${useT?'Нүүрний':'Хэвтээ'} проекц дээр K${m2} = D${m2}E${m2} ∩ l${m2}, дараа нь K${m1}-г проекцын холбоогоор олов. ${(()=>{const inT=t>=0&&t<=1;return inT?'':'K нь DE хэрчмийн үргэлжлэл дээр гарсан. '})()}DE-ийн ил, далдыг өрсөлдөгч цэгээр тодорхойлсон.`}}
+
+// common data for problems 2-5
+function q2data(P){const pl=plane(P),D=P[3];const n=pl.n;const L0=Ad(D,M(n,Dt(n,S(pl.o,D))/Dt(n,n)));const d=Ln(S(D,L0));return{n,Lp:L0,d}}
+function drawA(f,P,dd,more=1.25){const D=P[3],Lp=dd.Lp;const Mp=Lr(D,Lp,more);f.ln(F(D),F(Mp),'t');f.ln(T(D),T(Mp),'t');f.tx(F(Mp),'a″',S(F(Mp),F(D)));f.tx(T(Mp),'a′',S(T(Mp),T(D)));return Mp}
+function q2(P,keep,g){const f=g||new Fig();const D=P[3];const dd=q2data(P);const Lp=dd.Lp;
+ if(!g)base2(f,P,[0,1,2,3],{more:[-Lp[0]]});const h=lev(P,2),fr=lev(P,1);
+ f.st(`α-д түвшний шулуунууд татна: хэвтээ h (h″ ∥ x, ${N[h.v]}–3) ба нүүрний f (f′ ∥ x, ${N[fr.v]}–4).`);drawLev(f,P,h,2,'h','3');drawLev(f,P,fr,1,'f','4');
+ f.st('D-ээс α-д перпендикуляр a татна: a′ ⊥ h′, a″ ⊥ f″. Шулуун өнцөг нь хэвтээ шулуунтай хэвтээ проекц дээр, нүүрний шулуунтай нүүрний проекц дээр бодит хэмжээгээрээ харагддаг.');
+ drawA(f,P,dd);f.rt(T(Lp),T(D),Ad(T(Lp),Pp(S(T(D),T(Lp)))));
+ f.st('a ∩ α цэгийг олно. a-г дайруулж хэвтээд проекцлогч туслах φ хавтгай авахад (φ′ = a′) гурвалжны талуудыг 5, 6 цэгт огтолно. Нүүрэн дээр 5″6″ шулуун a″-тай огтлолцох цэг нь L″, холбоосоор L′-г олно.');
+ // aux plane phi through a (horizontal-projecting): cut sides in top
+ const cs=cutSides(P,T,T(D),T(Lp));cs.forEach((o,k)=>{const nm=String(k+5);ext(F(P[o.s[0]]),F(P[o.s[1]]),[F(o.pt)],'t',f);ext(T(P[o.s[0]]),T(P[o.s[1]]),[T(o.pt)],'t',f);f.ln(F(o.pt),T(o.pt),'k');f.pt(F(o.pt));f.pt(T(o.pt));f.tx(F(o.pt),nm+'″',[-0.8,-0.8]);f.tx(T(o.pt),nm+'′',[-0.8,0.8])});
+ if(cs.length===2){const a=F(cs[0].pt),b=F(cs[1].pt);f.ln(a,b,'t');ext(a,b,[F(Lp)],'t',f)}
+ f.ln(T(Lp),F(Lp),'k');f.pt(F(Lp),'pr');f.pt(T(Lp),'pr');f.tx(F(Lp),'L″',[1,0.3]);f.tx(T(Lp),'L′',[1,-0.3]);
+ f.st(`DL-ийн бодит хэмжээг тэгш өнцөгт гурвалжны аргаар олно. D′L′ нь нэг катет, нөгөө катет Δz нь D ба L-ийн өндрийн зөрүү (нүүрнээс авна). Гипотенуз L′D₀ = |DL| = ${f1(dd.d)} мм нь D-ээс α хүртэлх зай.`);
+ // true length on top view
+ const dz=D[2]-Lp[2];const u=Nz(Pp(S(T(D),T(Lp))));const D0=Ad(T(D),M(u,Math.abs(dz)));
+ f.ln(T(D),D0,'t');f.rt(T(D),T(Lp),D0);f.ln(T(Lp),D0,'r');f.ln(F(D),F(Lp),'m');f.ln(T(D),T(Lp),'m');f.pt(D0);f.tx(D0,'D₀',S(D0,T(D)));
+ f.tx(M(Ad(T(D),D0),.5),'Δz',Pp(S(D0,T(D))),'sm');f.tx(M(Ad(T(Lp),D0),.5),`|DL|=${f1(dd.d)}`,Pp(S(D0,T(Lp))),'rl');
+ return keep?{f,dd,D0,h,fr}:{svg:f.svg(),ans:`|D, α| = ${f1(dd.d)} мм`,note:`α хавтгайд хэвтээ h (${N[h.v]}–3), нүүрний f (${N[fr.v]}–4) шулуун авч, D-ээс a ⊥ α шулуун татав: a′ ⊥ h′, a″ ⊥ f″. a-г дайруулсан хэвтээд проекцлогч туслах хавтгайгаар L = a ∩ α цэгийг (5, 6 цэг) олов. DL-ийн бодит хэмжээг тэгш өнцөгт гурвалжны аргаар (D′L′ ба Δz катеттай) тодорхойлов.`}}
+function q3(P,g){const {f,dd,D0}=q2(P,true,g);const D=P[3],Lp=dd.Lp;const k=45/dd.d;
+ f.st('Бодит урт L′D₀ дээр L-ээс 45 мм хэмжиж F₀ тэмдэглэнэ. F₀-оос D₀D′-тэй параллель шугамаар L′D′ дээр F′-г, холбоосоор F″-г олно. F цэг α-аас яг 45 мм зайтай.');
+ const F0=Ad(T(Lp),M(Nz(S(D0,T(Lp))),45));if(k>1){f.ln(D0,F0,'t');f.ln(T(D),Lr(T(Lp),T(D),k),'t');f.ln(F(D),Lr(F(Lp),F(D),k),'t')}
+ const Fp=Lr(Lp,D,k);f.ln(F0,T(Fp),'t');f.pt(F0);f.tx(F0,'F₀',Pp(S(D0,T(Lp))));f.tx(M(Ad(T(Lp),F0),.5),'45',M(Pp(S(D0,T(Lp))),-1),'sm');
+ f.ln(T(Fp),F(Fp),'k');f.pt(T(Fp),'pr');f.pt(F(Fp),'pr');f.tx(T(Fp),'F′',[-1,0.5]);f.tx(F(Fp),'F″',[-1,0.5]);
+ f.st('F цэгээр α-гийн h, f шулуунтай параллель h_β, f_β шулуун татна: h_β″ ∥ x, h_β′ ∥ h′; f_β′ ∥ x, f_β″ ∥ f″. Огтлолцсон хоёр шулуун β ∥ α хавтгайг тодорхойлно.');
+ // beta: h_beta // h_alpha, f_beta // f_alpha through F
+ const h=lev(P,2),fr=lev(P,1);const hd=S(h.pt,P[h.v]),fd=S(fr.pt,P[fr.v]);const s=v=>M(Nz(v),30);
+ const H1=Ad(Fp,s(hd)),F1=Ad(Fp,s(fd));
+ [[H1,'h_β'],[F1,'f_β']].forEach(([q,nm])=>{f.ln(F(Fp),F(q),'r');f.ln(T(Fp),T(q),'r');const lb=nm==='h_β'?'h<tspan dy="0.9" font-size="2.4">β</tspan>':'f<tspan dy="0.9" font-size="2.4">β</tspan>';
+  f.tx(F(q),lb+'<tspan dy="-0.9">″</tspan>',S(F(q),F(Fp)),'rl');f.tx(T(q),lb+'<tspan dy="-0.9">′</tspan>',S(T(q),T(Fp)),'rl')});
+ f.pg([F(Fp),F(H1),F(F1)],'rf');f.pg([T(Fp),T(H1),T(F1)],'rf');
+ return{svg:f.svg(),ans:`β(h_β ∩ f_β) ∥ α, |α, β| = 45 мм`,note:`2-р бодлогын DL бодит хэмжээ (L′D₀) дээр L-ээс 45 мм зайд F₀ тэмдэглэж, F′, F″ проекцыг олов. F цэгээр α-гийн h, f шулуунтай параллель h_β, f_β шулуун татахад β ∥ α хавтгай гарна (h_β′ ∥ h′, h_β″ ∥ x; f_β″ ∥ f″, f_β′ ∥ x).`}}
+function q4(P,g){const f=g||new Fig();const [A,B,C,D,E]=P;const pl=plane(P);const t=Dt(pl.n,S(pl.o,D))/Dt(pl.n,S(E,D));const K=Lr(D,E,t);const dd=q2data(P);const Lp=dd.Lp;
+ const Mp=Lr(D,Lp,1.6);if(!g)base2(f,P,[0,1,2,3,4],{more:[-K[0],-Mp[0]]});
+ if(!g)f.st('DE шулууныг зурж, D-ээс α-д a перпендикуляр татна (2-р бодлогын арга: a′ ⊥ h′, a″ ⊥ f″).');
+ if(!g){segVis(f,P,D,E,F,p=>p[1]);segVis(f,P,D,E,T,p=>p[2]);ext(F(D),F(E),[F(K)],'t',f);ext(T(D),T(E),[T(K)],'t',f)}
+ const wt='ω хавтгайг DE ба a шулуунаар тодорхойлно (цэнхэр хэсэг). a нь α-д перпендикуляр тул түүнийг агуулсан ω хавтгай α-д перпендикуляр байна.';if(g)f.st(wt);
+ segVis(f,P,D,Mp,F,p=>p[1],'t');segVis(f,P,D,Mp,T,p=>p[2],'t');
+ if(!g)f.st(wt);
+ f.pg([F(D),F(E),F(Mp)],'wf');f.pg([T(D),T(E),T(Mp)],'wf');f.ln(F(E),F(Mp),'t');f.ln(T(E),T(Mp),'t');
+ if(!g){f.tx(F(Mp),'a″',S(F(Mp),F(D)));f.tx(T(Mp),'a′',S(T(Mp),T(D)))}
+ f.tx(cen([F(D),F(E),F(Mp)]),'ω″',[0,0],'sm');f.tx(cen([T(D),T(E),T(Mp)]),'ω′',[0,0],'sm');
+ f.st('ω ба α хоёулаа K (DE ∩ α, 1-р бодлого) ба L (a ∩ α, 2-р бодлого) цэгийг агуулна. Эдгээрийг холбоход огтлолцлын шулуун n = KL гарна.');
+ if(!g)[[K,'K'],[Lp,'L']].forEach(([p,nm])=>{f.ln(T(p),F(p),'k');f.pt(F(p),'pr');f.pt(T(p),'pr');f.tx(F(p),nm+'″',[1,-0.5]);f.tx(T(p),nm+'′',[1,0.5])});
+ const e0=Lr(K,Lp,-0.25),e1=Lr(K,Lp,1.25);f.ln(F(e0),F(e1),'r');f.ln(T(e0),T(e1),'r');f.tx(F(e1),'n″',S(F(e1),F(e0)),'rl');f.tx(T(e1),'n′',S(T(e1),T(e0)),'rl');
+ return{svg:f.svg(),ans:`n = KL (ω ∩ α)`,note:`D-ээс α-д татсан a перпендикуляр (2-р бодлого) ба DE шулуунаар ω(DE ∩ a) хавтгай тодорхойлогдох ба ω ⊥ α. 1-р бодлогын K = DE ∩ α, 2-р бодлогын L = a ∩ α цэгийг холбоход огтлолцлын шулуун n = KL гарна. K(${f1(K[0])}; ${f1(K[1])}; ${f1(K[2])}), L(${f1(Lp[0])}; ${f1(Lp[1])}; ${f1(Lp[2])}).`}}
+function q5(P,g){const f=g||new Fig();if(!g)base2(f,P,[0,1,2]);const fr=lev(P,1);if(!g){f.st(`α-д нүүрний f шулуун татна: f′ ∥ x (${N[fr.v]}–4).`);drawLev(f,P,fr,1,'f','4')}
+ const fd=S(fr.pt,P[fr.v]);const fd2=Nz([-fd[0],-fd[2]]);// direction of f″ in drawing coords
+ const perp=Pp(fd2);// direction of q″
+ // vertex whose projection along f″ is the middle -> perpendicular hits opposite side inside
+ const id=[0,1,2].sort((a,b)=>Dt(F(P[a]),fd2)-Dt(F(P[b]),fd2));const v=id[1],[i,j]=[id[0],id[2]];
+ const x=lx(F(P[v]),Ad(F(P[v]),perp),F(P[i]),F(P[j]));const p8=Lr(P[i],P[j],x[1]);
+ f.st(`${N[v]}″ оройгоос f″-д перпендикуляр q″ татаж, эсрэг тал дээр 8″-г олно. Холбоосоор 8′-г олоод q′ = ${N[v]}′8′ зурна. q нь α дотор π₂-той хамгийн их өнцөг үүсгэх шулуун (ХИХШ).`);
+ f.ln(F(p8),T(p8),'k');f.pt(F(p8));f.pt(T(p8));f.tx(F(p8),'8″',[1,0.4]);f.tx(T(p8),'8′',[1,0.4]);
+ const q0=Lr(P[v],p8,-0.3),q1_=Lr(P[v],p8,1.3);f.ln(F(q0),F(q1_),'m');f.ln(T(q0),T(q1_),'m');f.tx(F(q1_),'q″',S(F(q1_),F(q0)));f.tx(T(q1_),'q′',S(T(q1_),T(q0)));
+ {const fv=F(P[fr.v]);const xx=lx(F(P[v]),F(p8),fv,Ad(fv,fd2));if(xx){const X=Lr(F(P[v]),F(p8),xx[0]);f.rt(X,F(p8),Ad(X,fd2))}}
+ {const n=plane(P).n;f.st(`${N[v]}–8 хэрчмийн бодит хэмжээг нүүрний проекц дээр олно. Нэг катет ${N[v]}″8″, нөгөө катет Δy нь ${N[v]} ба 8-ийн y-ийн зөрүү (хэвтээ проекцоос авна). Гипотенуз 8″${N[v]}₀ ба 8″${N[v]}″-ийн хоорондох ψ = ${f1(Math.acos(Math.abs(n[1])/Ln(n))*180/Math.PI)}° өнцөг нь α-гийн π₂-тай үүсгэх өнцөг.`)}
+ const dy=P[v][1]-p8[1];const u=Nz(Pp(S(F(P[v]),F(p8))));let V0=Ad(F(P[v]),M(u,Math.abs(dy)));const c=cen([0,1,2].map(k=>F(P[k])));if(Ln(S(V0,c))<Ln(S(Ad(F(P[v]),M(u,-Math.abs(dy))),c)))V0=Ad(F(P[v]),M(u,-Math.abs(dy)));
+ f.ln(F(P[v]),V0,'t');f.rt(F(P[v]),F(p8),V0);f.ln(F(p8),V0,'m');f.pt(V0);f.tx(V0,`${N[v]}₀`,S(V0,F(P[v])));f.tx(M(Ad(F(P[v]),V0),.5),'Δy',Pp(S(V0,F(P[v]))),'sm');
+ const n=plane(P).n;const psi=Math.acos(Math.abs(n[1])/Ln(n))*180/Math.PI,phi=Math.acos(Math.abs(n[2])/Ln(n))*180/Math.PI;
+ const r=Math.min(Ln(S(F(P[v]),F(p8))),Ln(S(V0,F(p8))))*0.45;f.arc(F(p8),Ad(F(p8),M(Nz(S(F(P[v]),F(p8))),r)),Ad(F(p8),M(Nz(S(V0,F(p8))),r)),'r');
+ const bis=Nz(Ad(Nz(S(F(P[v]),F(p8))),Nz(S(V0,F(p8)))));f.tx(Ad(F(p8),M(bis,r+3)),`ψ=${f1(psi)}°`,bis,'rl');
+ return{svg:f.svg(),ans:`ψ = ∠(α, π₂) = ${f1(psi)}°`,note:`α-гийн нүүрний f шулуунд перпендикуляр хамгийн их хэвийлтийн шулуун q татав (q″ ⊥ f″, ${N[v]}–8). ${N[v]}–8 хэрчмийн бодит хэмжээг нүүрний проекц дээр Δy катеттай тэгш өнцөгт гурвалжны аргаар байгуулахад ψ өнцөг гарна. (Харьцуулахад: α-гийн π₁-тэй үүсгэх өнцөг φ = ${f1(phi)}°.)`}}
+function qAll(P){const f=new Fig();const D=P[3],E=P[4];const pl=plane(P);const K=Lr(D,E,Dt(pl.n,S(pl.o,D))/Dt(pl.n,S(E,D)));const dd=q2data(P);
+ base2(f,P,[0,1,2,3,4],{more:[-K[0],-Lr(D,dd.Lp,1.6)[0]]});
+ f.pre='1-р бодлого. ';q1(P,f);f.pre='2, 3-р бодлого. ';q3(P,f);f.pre='4-р бодлого. ';q4(P,f);f.pre='5-р бодлого. ';q5(P,f);f.pre='';
+ const n=pl.n;const psi=Math.acos(Math.abs(n[1])/Ln(n))*180/Math.PI;
+ return{svg:f.svg(),ans:`K(${f1(K[0])}; ${f1(K[1])}; ${f1(K[2])}) · |D, α| = ${f1(dd.d)} мм · ψ = ${f1(psi)}°`,note:'1–5-р бодлогыг нэг эпюр дээр нэгтгэв (сурах бичгийн 465-р зураг шиг). Дараагийн бодлого нь өмнөх бодлогын байгуулалтыг ашигладаг: 3-р бодлого 2-р бодлогын DL-ийг, 4-р бодлого 1, 2-р бодлогын K, L цэгийг ашиглана.'}}
+const PROB2=[
+ ['1-р бодлого','α(ABC) хавтгайтай DE шулууны огтлолцох цэг тодорхойл.',q1],
+ ['2-р бодлого','D цэгээс α хавтгай хүртэл зай тодорхойл.',q2],
+ ['3-р бодлого','α хавтгайгаас 45 мм зайтай бөгөөд түүнтэй параллель β хавтгай тат.',q3],
+ ['4-р бодлого','DE шулууныг дайруулж α-д перпендикуляр ω хавтгай татаж, α-тай түүний огтлолцох шулууныг байгуул.',q4],
+ ['5-р бодлого','α хавтгайн проекцын хавтгайд (π₂) үүсгэх өнцгийг тодорхойл.',q5],
+ ['Нэгтгэсэн зураг','Таван бодлогыг нэг эпюр дээр нэгтгэсэн бүтэн бие даалт.',qAll]];
+
+const ASG=[
+ {id:'csh',title:'Цэг, шулуун, хавтгай',sub:'α(ABC) хавтгай ба DE шулуун · 1-р хүснэгт',n:5,data:DATA2,probs:PROB2},
+ {id:'pr',title:'Проекц өөрчлөх арга',sub:'ABCD пирамид · 2-р хүснэгт',n:4,data:DATA,probs:PROB}];
+let cur=0;const vals={};
+const sel=document.getElementById('var'),tb=document.getElementById('coords'),out=document.getElementById('out'),tabs=document.getElementById('tabs');
+let inIframe=true;try{inIframe=window.self!==window.top}catch(e){}
+const note4=document.createElement('p');note4.className='note';note4.id='note4';tb.closest('.top').after(note4);
+tabs.innerHTML=ASG.map((a,i)=>`<button type="button" class="tab" data-a="${i}"><b>${a.title}</b><small>${a.sub}</small></button>`).join('');
+sel.innerHTML=DATA.map((_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');
+function setup(){const a=ASG[cur];[...tabs.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===cur));
+ document.getElementById('nav').innerHTML=a.probs.map((p,i)=>`<a href="#b${i+1}">${p[0]}</a>`).join('');
+ note4.textContent='';
+ if(a.vars){sel.innerHTML=a.vars.map(v=>`<option value="${v}">${v}</option>`).join('');sel.value=vals[a.id]||25;note4.textContent='Энэ бие даалтын өгөгдөл нь вариант бүрийн зураг. Одоогоор '+a.vars.join(', ')+'-р вариант бэлэн; бусдыг үе шаттайгаар нэмнэ.';render();return}
+ if(a.params){sel.innerHTML=a.only.map(v=>`<option value="${v}">${v}</option>`).join('');sel.value=a.only[0];
+  tb.innerHTML=`<tr><th style="text-align:left">Хэмжээ (мм)</th><th></th></tr>`+a.params.map(([k,l,v])=>`<tr><td style="font-size:14px">${l}</td><td style="width:90px"><input type="number" step="1" id="p_${k}" value="${v}" aria-label="${l}"></td></tr>`).join('');
+  note4.textContent='Энэ бие даалтын өгөгдөл нь вариант бүрийн зураг тул одоогоор зөвхөн 25-р вариант (конус + зургаан талт призм + цилиндр) бэлэн. Хэмжээг өөрчилж болно.';render();return}
+ sel.innerHTML=a.data.map((_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');
+ tb.innerHTML=`<tr><th></th><th>x</th><th>y</th><th>z</th></tr>`+N.slice(0,a.n).map((n,i)=>`<tr><th>${n}</th>${[0,1,2].map(k=>`<td><input type="number" step="1" id="c${i}${k}" aria-label="${n} ${'xyz'[k]}"></td>`).join('')}</tr>`).join('');
+ sel.value=vals[a.id]||25;fill(+sel.value);render()}
+const fill=v=>{const a=ASG[cur];if(a.params||a.vars){vals[a.id]=v;return}const d=a.data[v-1];vals[a.id]=v;for(let i=0;i<a.n;i++)for(let k=0;k<3;k++)document.getElementById(`c${i}${k}`).value=d[i*3+k]};
+function render(){const a=ASG[cur];if(a.vars){const sp=VARS4[+sel.value];tb.innerHTML=`<tr><th style="text-align:left">Вариант ${sp.v}: гадаргуунууд</th></tr>`+sp.prims.map(p=>`<tr><td style="font-size:15px"><b>${p.name}</b> – ${p.desc}${p.dev?' <b>(Д: дэлгээс)</b>':''}</td></tr>`).join('')}
+ const P=a.vars?{v:+sel.value}:a.params?Object.fromEntries(a.params.map(([k,,v])=>[k,+(document.getElementById('p_'+k)?.value)||v])):N.slice(0,a.n).map((_,i)=>[0,1,2].map(k=>+document.getElementById(`c${i}${k}`).value||0));
+ out.innerHTML=a.probs.map((pr,i)=>{let r;try{r=pr[2](P)}catch(e){r={svg:'<p>Энэ өгөгдлөөр зурж чадсангүй.</p>',ans:'—',note:String(e)}}
+  return `<section class="sheet" id="b${i+1}"><div class="head"><h2>${pr[0]}</h2></div><p class="cond">${pr[1]}</p><div class="paper">${r.svg}</div><div class="steps" hidden></div>
+  <div class="ans"><b>${r.ans}</b><span>${r.note}</span>${inIframe?'':`<button data-i="${i+1}">PNG татах</button>`}</div></section>`}).join('');initSteps()}
+const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function initSteps(){document.querySelectorAll('.sheet').forEach(sec=>{const svg=sec.querySelector('.paper svg'),box=sec.querySelector('.steps');if(!svg||!box)return;
+  let st=[];try{st=JSON.parse(decodeURIComponent(svg.getAttribute('data-steps')||'%5B%5D'))}catch(e){}if(st.length<2)return;
+  box.hidden=false;const n=st.length;
+  box.innerHTML=`<div class="sbar"><button type="button" data-a="first">Эхнээс</button><button type="button" data-a="prev">◀ Өмнөх</button><button type="button" data-a="next">Дараах ▶</button><button type="button" data-a="all">Бүгд</button><span class="cnt"></span></div><p class="stext" aria-live="polite"></p><details><summary>Бүх алхмын тайлбар (${n})</summary><ol>${st.map(t=>`<li>${esc(t)}</li>`).join('')}</ol></details>`;
+  const gs=[...svg.querySelectorAll('g[data-s]')];let cur=n-1,all=true;
+  const show=()=>{gs.forEach(g=>{const s=+g.dataset.s,u=g.dataset.u!=null?+g.dataset.u:1e9;const vis=s<=cur&&cur<u;g.setAttribute('display',vis?'inline':'none');g.classList.toggle('now',!all&&s===cur)});
+   box.querySelector('.cnt').textContent=all?`Бүгд (${n} алхам)`:`Алхам ${cur+1} / ${n}`;
+   box.querySelector('.stext').innerHTML=all?'Бүтэн зураг харагдаж байна. Алхам алхмаар үзэхийн тулд <b>Эхнээс</b> товчийг дарна уу.':`<b>${cur+1}.</b> ${esc(st[cur])}`;
+   box.querySelectorAll('li').forEach((li,i)=>li.classList.toggle('on',!all&&i===cur));
+   box.querySelector('[data-a=prev]').disabled=all||cur===0;box.querySelector('[data-a=next]').disabled=!all&&cur===n-1};
+  box.querySelector('.sbar').addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;
+   if(a==='first'){all=false;cur=0}else if(a==='prev'){cur=Math.max(0,cur-1)}else if(a==='next'){if(all){all=false;cur=0}else cur=Math.min(n-1,cur+1)}else{all=true;cur=n-1}show()});
+  show()})}
+tabs.addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;cur=+b.dataset.a;setup()});
+out.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const svg=document.querySelector(`#b${b.dataset.i} svg`);
+ const vb=svg.viewBox.baseVal,k=14,img=new Image();const src=new XMLSerializer().serializeToString(svg);
+ img.onload=()=>{const c=document.createElement('canvas');c.width=vb.width*k;c.height=vb.height*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+  c.toBlob(bl=>{const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=`${ASG[cur].id}_variant${sel.value}_bodlogo${b.dataset.i}.png`;a.click()})};
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(src)});
+sel.addEventListener('change',()=>{fill(+sel.value);render()});
+tb.addEventListener('input',render);
+setup();
+}
+</script>
+</body>
+</html>
