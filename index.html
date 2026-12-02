@@ -78,12 +78,14 @@ body.locked #gate{display:grid}
 .ubar img{width:28px;height:28px;border-radius:50%}
 .ubar button{margin:0;min-height:34px;padding:0 12px;font-size:14px}
 .lock{text-align:center;padding:36px 22px}.lock h2{font-size:26px;margin-bottom:10px}.lock p{max-width:60ch;margin:0 auto 12px;color:var(--mute)}.lock button{margin:8px auto 0}
+.pay{max-width:440px;margin:6px auto 16px;border:1px solid var(--line);border-radius:10px;text-align:left}.pay div{display:flex;justify-content:space-between;gap:12px;padding:8px 14px;border-bottom:1px solid var(--line)}.pay div:last-child{border-bottom:0}.pay span{color:var(--mute)}.pay b{text-align:right;word-break:break-all}
 #admin{background:var(--card);border:2px solid var(--red);border-radius:10px;padding:18px;margin:0 auto 22px}
 #admin h2{margin-bottom:6px}#admin .tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 #admin input{width:auto;text-align:left;padding:0 10px}#admin table{width:100%;border-collapse:collapse;font-size:15px}
 #admin th,#admin td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:middle}
 #admin .chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:14px;padding:2px 4px 2px 10px;margin:2px;font-weight:700}
 #admin .chip button,#admin td button{margin:0;min-height:30px;padding:0 10px;font-size:14px}
+#admin .payf{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:10px 0}#admin .payf input{width:100%}#admin hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 #admin .add{display:flex;gap:6px}#admin .add input{width:70px}
 @media(max-width:600px){#admin table,#admin tbody,#admin tr,#admin td{display:block}#admin thead{display:none}#admin tr{padding:8px 0;border-bottom:1px solid var(--line)}#admin td{border:0;padding:3px 0}}
 </style>
@@ -513,7 +515,9 @@ tabs.innerHTML=ASG.map((a,i)=>`<button type="button" class="tab" data-a="${i}"><
 sel.innerHTML=DATA.map((_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');
 const FREE=14;window.ACC=window.ACC||{admin:false,unlocked:new Set(),email:''};const ACC=window.ACC;
 const canSee=v=>v===FREE||ACC.admin||ACC.unlocked.has(v);
-const lockCard=v=>{const e=String(ACC.email||'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');return `<section class="sheet lock"><h2>${v}-р вариант төлбөртэй</h2><p>Энэ вариантын зураг, тайлбар төлбөртэй. Үнэгүй жишээ болгон <b>${FREE}-р вариант</b> бүх хүнд нээлттэй.</p><p>Нээлгэхийн тулд төлбөрөө төлөөд, бүртгэлтэй имэйлээ <b>${e}</b> болон вариантын дугаараа (<b>${v}</b>) админд илгээнэ үү. Админ нээж өгсний дараа хуудсаа дахин ачаалахад гарч ирнэ.</p><button type="button" data-free="1">${FREE}-р вариантыг үзэх</button></section>`};
+const escP=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const payBox=(e,v)=>{const P=window.PAY;if(!P||!P.acct)return '<p><b>Төлбөрийн мэдээлэл удахгүй нэмэгдэнэ.</b></p>';const r=(k,x)=>x?`<div><span>${k}</span><b>${escP(x)}</b></div>`:'';return `<div class="pay">${r('Үнэ',P.price)}${r('Банк',P.bank)}${r('Данс',P.acct)}${r('Хүлээн авагч',P.name)}<div><span>Гүйлгээний утга</span><b>${e} ${v}</b></div></div>`};
+const lockCard=v=>{const e=String(ACC.email||'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');return `<section class="sheet lock"><h2>${v}-р вариант төлбөртэй</h2><p>Энэ вариантын зураг, тайлбар төлбөртэй. Үнэгүй жишээ болгон <b>${FREE}-р вариант</b> бүх хүнд нээлттэй.</p>${payBox(e,v)}<p>Гүйлгээний утга дээр бүртгэлтэй имэйл болон вариантын дугаараа (<b>${v}</b>) заавал бичнэ үү. Төлбөр орсны дараа админ нээж өгнө, тэгэхэд хуудсаа дахин ачаалахад гарч ирнэ.</p><button type="button" data-free="1">${FREE}-р вариантыг үзэх</button></section>`};
 document.addEventListener('click',e=>{if(e.target.closest('[data-free]')){sel.value=FREE;fill(FREE);render()}});
 function setup(){const a=ASG[cur];[...tabs.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===cur));
  document.getElementById('nav').innerHTML=a.probs.map((p,i)=>`<a href="#b${i+1}">${p[0]}</a>`).join('');
@@ -576,6 +580,10 @@ async function loadMe(u){const r=doc(db,'users',u.uid);const sn=await getDoc(r);
  updateDoc(r,{lastLogin:serverTimestamp(),email:u.email||'',name:u.displayName||''}).catch(()=>{});return sn.data().unlocked||[]}
 async function adminPanel(){let box=document.getElementById('admin');if(!box){box=el('section',{id:'admin'});document.querySelector('main .wrap').prepend(box)}
  box.innerHTML='';const q=el('input',{type:'search',placeholder:'Имэйл эсвэл нэрээр хайх'});const rf=el('button',{type:'button',textContent:'Шинэчлэх'});
+ const P=window.PAY||{};const fp=el('input',{placeholder:'Үнэ (жишээ: 1 вариант — 10 000₮)',value:P.price||''}),fb=el('input',{placeholder:'Банк',value:P.bank||''}),fa=el('input',{placeholder:'Дансны дугаар',value:P.acct||''}),fn=el('input',{placeholder:'Хүлээн авагчийн нэр',value:P.name||''});
+ const sv=el('button',{type:'button',textContent:'Хадгалах'}),msg=el('span',{className:'note'});
+ sv.onclick=async()=>{sv.disabled=true;msg.textContent='';const d={price:fp.value.trim(),bank:fb.value.trim(),acct:fa.value.trim(),name:fn.value.trim()};try{await setDoc(doc(db,'config','pay'),d);window.PAY=d;msg.textContent='Хадгаллаа ✓';window.EPUR_RERENDER&&window.EPUR_RERENDER()}catch(e){msg.textContent='Алдаа: '+e.code}sv.disabled=false};
+ box.append(el('h2',{textContent:'Төлбөрийн мэдээлэл'}),el('p',{className:'note',textContent:'Энд бичсэн мэдээлэл түгжээтэй вариант дээр харагдана.'}),el('div',{className:'payf'},fp,fb,fa,fn,el('div',{},sv,' ',msg)),el('hr'));
  box.append(el('h2',{textContent:'Админ: хэрэглэгчид ба нээсэн вариантууд'}),el('p',{className:'note',textContent:'Төлбөр төлсөн хүний мөрөнд вариантын дугаарыг бичээд "Нээх" дарна. Нээсэн вариант тухайн хүнд хоёр бие даалтад хоёуланд нь нээгдэнэ. 14-р вариант бүгдэд үнэгүй.'}),el('div',{className:'tools'},q,rf));
  const tb=el('tbody');box.append(el('table',{},el('thead',{},el('tr',{},...['Хэрэглэгч','Бүртгүүлсэн','Нээсэн вариант','Нэмэх'].map(h=>el('th',{textContent:h})))),tb));
  let rows=[];const draw=()=>{tb.innerHTML='';const f=q.value.trim().toLowerCase();
@@ -595,6 +603,7 @@ onAuthStateChanged(auth,async u=>{document.body.classList.toggle('locked',!u);ba
   const b=document.createElement('button');b.type='button';b.textContent='Гарах';b.onclick=()=>signOut(auth);bar.append(b);
   ACC.email=u.email||'';ACC.admin=(u.email===ADMIN&&u.emailVerified);
   try{ACC.unlocked=new Set(await loadMe(u))}catch(e){console.warn(e)}
+  try{const ps=await getDoc(doc(db,'config','pay'));window.PAY=ps.exists()?ps.data():null}catch(e){console.warn(e)}
   if(ACC.admin)adminPanel();
   window.EPUR_RERENDER&&window.EPUR_RERENDER();window.dispatchEvent(new Event('resize'))}});
 </script>
