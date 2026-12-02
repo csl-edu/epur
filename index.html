@@ -485,7 +485,7 @@ sel.innerHTML=DATA.map((_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')
 function setup(){const a=ASG[cur];[...tabs.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===cur));
  document.getElementById('nav').innerHTML=a.probs.map((p,i)=>`<a href="#b${i+1}">${p[0]}</a>`).join('');
  note4.textContent='';
- if(a.vars){sel.innerHTML=a.vars.map(v=>`<option value="${v}">${v}</option>`).join('');sel.value=vals[a.id]||25;note4.textContent='Энэ бие даалтын өгөгдөл нь вариант бүрийн зураг. Одоогоор '+a.vars.join(', ')+'-р вариант бэлэн; бусдыг үе шаттайгаар нэмнэ.';render();return}
+ if(a.vars){sel.innerHTML=a.vars.map(v=>`<option value="${v}">${v}</option>`).join('');sel.value=vals[a.id]||a.vars[0];note4.textContent='Энэ бие даалтын өгөгдөл нь вариант бүрийн зураг. Одоогоор '+a.vars.join(', ')+'-р вариант бэлэн (алхам бүр тайлбартай); бусдыг нэг нэгээр нэмнэ.';render();return}
  if(a.params){sel.innerHTML=a.only.map(v=>`<option value="${v}">${v}</option>`).join('');sel.value=a.only[0];
   tb.innerHTML=`<tr><th style="text-align:left">Хэмжээ (мм)</th><th></th></tr>`+a.params.map(([k,l,v])=>`<tr><td style="font-size:14px">${l}</td><td style="width:90px"><input type="number" step="1" id="p_${k}" value="${v}" aria-label="${l}"></td></tr>`).join('');
   note4.textContent='Энэ бие даалтын өгөгдөл нь вариант бүрийн зураг тул одоогоор зөвхөн 25-р вариант (конус + зургаан талт призм + цилиндр) бэлэн. Хэмжээг өөрчилж болно.';render();return}
