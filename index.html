@@ -545,12 +545,15 @@ setup();
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const app=initializeApp({apiKey:"AIzaSyBfbyx3Kin77CaJlaA371Qxn2m1rje6Oco",authDomain:"epur-d8699.firebaseapp.com",projectId:"epur-d8699",storageBucket:"epur-d8699.firebasestorage.app",messagingSenderId:"326835355863",appId:"1:326835355863:web:394cf78555123e9ea4f092"});
 const auth=getAuth(app);auth.languageCode='mn';
 const err=document.getElementById('gerr'),bar=document.getElementById('ubar');
-document.getElementById('glogin').addEventListener('click',async()=>{err.textContent='';const pv=new GoogleAuthProvider();
- try{await signInWithPopup(auth,pv)}catch(e){if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'){await signInWithRedirect(auth,pv)}else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request'){err.textContent='Нэвтэрч чадсангүй: '+e.code}}});
+const inApp=/FBAN|FBAV|FB_IAB|Instagram|Line\/|KAKAOTALK|Messenger|wv\)/i.test(navigator.userAgent);
+const openHint=()=>{err.innerHTML='';const p=document.createElement('span');p.textContent='Энэ цонхонд Google нэвтрэлт ажиллахгүй байна. Хаягийг Safari эсвэл Chrome browser-оор нээнэ үү: ';const a=document.createElement('a');a.href=location.href.split('#')[0];a.textContent=location.host+location.pathname;a.target='_blank';a.rel='noopener';err.append(p,a)};
+if(inApp)openHint();
+document.getElementById('glogin').addEventListener('click',async()=>{err.textContent='';const pv=new GoogleAuthProvider();pv.setCustomParameters({prompt:'select_account'});
+ try{await signInWithPopup(auth,pv)}catch(e){if(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')return;if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'||e.code==='auth/web-storage-unsupported'||e.code==='auth/internal-error')openHint();else err.textContent='Нэвтэрч чадсангүй: '+e.code}});
 onAuthStateChanged(auth,u=>{document.body.classList.toggle('locked',!u);bar.textContent='';
  if(u){if(u.photoURL){const im=document.createElement('img');im.src=u.photoURL;im.alt='';im.referrerPolicy='no-referrer';bar.append(im)}
   const sp=document.createElement('span');sp.textContent=u.displayName||u.email||'';bar.append(sp);
