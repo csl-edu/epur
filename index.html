@@ -506,9 +506,371 @@ const PROB2=[
  ['5-р бодлого','α хавтгайн проекцын хавтгайд (π₂) үүсгэх өнцгийг тодорхойл.',q5],
  ['Нэгтгэсэн зураг','Таван бодлогыг нэг эпюр дээр нэгтгэсэн бүтэн бие даалт.',qAll]];
 
+// ===== 4-р бие даалт: ерөнхий гадаргуу зурагч v3 (нэгдэл + нүх + зүсэлт, бөмбөрцөг, тор) =====
+// World: X right, Y toward main viewer, Z up. Front (x,-z), top (x, y+gT), profile (Cx+dist, -z).
+const AX={z:{T:[0,0,1],U:[1,0,0],V:[0,1,0]},x:{T:[1,0,0],U:[0,1,0],V:[0,0,1]},y:{T:[0,1,0],U:[1,0,0],V:[0,0,1]}};
+const V3=(a,b,c)=>[a,b,c];
+const DEG=Math.PI/180;
+function mkFrame(ax){if(typeof ax==='string')return AX[ax];const T=Nz(ax);const h=Math.abs(T[2])<0.9?[0,0,1]:[1,0,0];
+ // U: horizontal-ish direction perpendicular to T
+ let U=Nz(Cr(h,T));if(Math.abs(T[2])<0.9){U=Nz(Cr([0,0,1],T));}const V=Cr(T,U);return{T,U,V}}
+// polygon helpers (u,v)
+const PG={rect:(u0,v0,u1,v1)=>[[u0,v0],[u1,v0],[u1,v1],[u0,v1]],
+ ngon:(cu,cv,R,n,rot=0)=>[...Array(n)].map((_,i)=>[cu+R*Math.cos(rot*DEG+i*2*Math.PI/n),cv+R*Math.sin(rot*DEG+i*2*Math.PI/n)]),
+ arc:(cu,cv,R,a0,a1,n=24)=>[...Array(n+1)].map((_,i)=>{const a=(a0+(a1-a0)*i/n)*DEG;return[cu+R*Math.cos(a),cv+R*Math.sin(a)]}),
+ // stadium (slot) between centers (u0,v0)-(u1,v1) radius r
+ slot:(u0,v0,u1,v1,r,n=16)=>{const a=Math.atan2(v1-v0,u1-u0)/DEG;return[...PG.arc(u1,v1,r,a-90,a+90,n),...PG.arc(u0,v0,r,a+90,a+270,n)]}};
+function mkPrim(d){const P=Object.assign({},d);const F=mkFrame(d.ax||'z');P.F=F;P.c=d.c||[0,0];P.o=d.o||[0,0,0];P.sub=!!d.sub;
+ P.W=(t,u,v)=>{const a=P.c[0]+u,b=P.c[1]+v;return[P.o[0]+F.T[0]*t+F.U[0]*a+F.V[0]*b,P.o[1]+F.T[1]*t+F.U[1]*a+F.V[1]*b,P.o[2]+F.T[2]*t+F.U[2]*a+F.V[2]*b]};
+ P.L=p=>{const q=S(p,P.o);return[Dt(q,F.T),Dt(q,F.U)-P.c[0],Dt(q,F.V)-P.c[1]]};
+ let core;const pa=[];const feat=[];
+ if(d.kind==='rev'){P.k=(d.r1-d.r0)/(d.t1-d.t0);P.r=t=>d.r0+P.k*(t-d.t0);
+  core=p=>{const [t,u,v]=P.L(p);return Math.max((Math.hypot(u,v)-P.r(t))/Math.sqrt(1+P.k*P.k),d.t0-t,t-d.t1)};
+  pa.push({S:(a,b)=>{const t=d.t0+(d.t1-d.t0)*a,r=P.r(t),th=2*Math.PI*b;return P.W(t,r*Math.cos(th),r*Math.sin(th))},na:90,nb:180,lat:true});
+  [[d.t0,d.r0],[d.t1,d.r1]].forEach(([t,r])=>{if(r>1e-6){pa.push({S:(a,b)=>{const th=2*Math.PI*b;return P.W(t,r*a*Math.cos(th),r*a*Math.sin(th))},na:24,nb:180});
+   feat.push([...Array(181)].map((_,i)=>P.W(t,r*Math.cos(i*Math.PI/90),r*Math.sin(i*Math.PI/90))))}})}
+ else if(d.kind==='prism'){const pl=d.poly;
+  core=p=>{const [t,u,v]=P.L(p);let md=1e9,ins=false;for(let i=0,j=pl.length-1;i<pl.length;j=i++){const a=pl[j],b=pl[i];
+   if(((a[1]>v)!==(b[1]>v))&&(u<(b[0]-a[0])*(v-a[1])/(b[1]-a[1])+a[0]))ins=!ins;const ex=b[0]-a[0],ey=b[1]-a[1];let s=((u-a[0])*ex+(v-a[1])*ey)/(ex*ex+ey*ey);s=Math.max(0,Math.min(1,s));md=Math.min(md,Math.hypot(u-a[0]-s*ex,v-a[1]-s*ey))}
+   return Math.max(ins?-md:md,d.t0-t,t-d.t1)};
+  const n=pl.length;const cx=pl.reduce((s,p)=>s+p[0],0)/n,cy=pl.reduce((s,p)=>s+p[1],0)/n;
+  for(let i=0;i<n;i++){const A=pl[i],B=pl[(i+1)%n];pa.push({S:(a,b)=>{const t=d.t0+(d.t1-d.t0)*a;return P.W(t,A[0]+(B[0]-A[0])*b,A[1]+(B[1]-A[1])*b)},na:60,nb:Math.max(4,Math.min(30,Math.round(Ln(S(A,B))))),lat:true,face:i})}
+  [d.t0,d.t1].forEach(t=>{pa.push({S:(a,b)=>{const x=pl[0][0],y=pl[0][1];return P.W(t,0,0)},na:1,nb:1,dummy:true});
+   for(let i=0;i<n;i++){const A=pl[i],B=pl[(i+1)%n];pa.push({S:(a,b)=>{const x=A[0]+(B[0]-A[0])*b,y=A[1]+(B[1]-A[1])*b;return P.W(t,cx+(x-cx)*a,cy+(y-cy)*a)},na:12,nb:12})}});
+  // feature curves: vertical edges only at real corners, polygon outlines at caps
+  const corner=i=>{const a=pl[(i+n-1)%n],b=pl[i],c=pl[(i+1)%n];const e1=Nz(S(b,a)),e2=Nz(S(c,b));return Math.abs(e1[0]*e2[1]-e1[1]*e2[0])>0.42||Dt(e1,e2)<0};
+  pl.forEach((a,i)=>{if(corner(i))feat.push([...Array(61)].map((_,j)=>P.W(d.t0+(d.t1-d.t0)*j/60,a[0],a[1])))});
+  [d.t0,d.t1].forEach(t=>{const ring=[];pl.forEach((a,i)=>{const b=pl[(i+1)%n];const m=Math.max(2,Math.round(Ln(S(a,b))));for(let j=0;j<m;j++)ring.push(P.W(t,a[0]+(b[0]-a[0])*j/m,a[1]+(b[1]-a[1])*j/m))});ring.push(ring[0]);feat.push(ring)});
+  P.smoothLat=!pl.every((_,i)=>corner(i))}
+ else if(d.kind==='revp'){const rf=d.prof;const rd=t=>(rf(t+0.01)-rf(t-0.01))/0.02;P.r=rf;P.rd=rd;P.r0=rf(d.t0);P.r1=rf(d.t1);
+  core=p=>{const [t,u,v]=P.L(p);const tc=Math.max(d.t0,Math.min(d.t1,t));const k=rd(tc);return Math.max((Math.hypot(u,v)-rf(tc))/Math.sqrt(1+k*k),d.t0-t,t-d.t1)};
+  pa.push({S:(a,b)=>{const t=d.t0+(d.t1-d.t0)*a,r=rf(t),th=2*Math.PI*b;return P.W(t,r*Math.cos(th),r*Math.sin(th))},na:120,nb:180,lat:true});
+  [[d.t0,P.r0],[d.t1,P.r1]].forEach(([t,r])=>{if(r>1e-6){pa.push({S:(a,b)=>{const th=2*Math.PI*b;return P.W(t,r*a*Math.cos(th),r*a*Math.sin(th))},na:24,nb:180});
+   feat.push([...Array(181)].map((_,i)=>P.W(t,r*Math.cos(i*Math.PI/90),r*Math.sin(i*Math.PI/90))))}})}
+ else if(d.kind==='sph'){const R=d.R;
+  core=p=>{const [t,u,v]=P.L(p);return Math.hypot(t,u,v)-R};
+  pa.push({S:(a,b)=>{const th=Math.PI*a,ph=2*Math.PI*b;return P.W(R*Math.cos(th),R*Math.sin(th)*Math.cos(ph),R*Math.sin(th)*Math.sin(ph))},na:90,nb:180,lat:true})}
+ else if(d.kind==='tor'){const R=d.R,r=d.r,f0=d.f0*DEG,f1=d.f1*DEG;
+  const rad=f=>[Math.cos(f),Math.sin(f)];
+  core=p=>{const [t,u,v]=P.L(p);const dd=Math.hypot(Math.hypot(u,v)-R,t)-r;const g0=u*Math.sin(f0)-v*Math.cos(f0),g1=-u*Math.sin(f1)+v*Math.cos(f1);return Math.max(dd,g0,g1)};
+  P.TP=(f,th,rr=r)=>{const [cu,cv]=rad(f);const q=R+rr*Math.cos(th);return P.W(rr*Math.sin(th),q*cu,q*cv)};
+  pa.push({S:(a,b)=>P.TP(f0+(f1-f0)*a,2*Math.PI*b),na:90,nb:120,lat:true});
+  [f0,f1].forEach(f=>{pa.push({S:(a,b)=>P.TP(f,2*Math.PI*b,r*a),na:20,nb:120});feat.push([...Array(121)].map((_,i)=>P.TP(f,i*Math.PI/60)))})}
+ P.core=core;P.clip=(d.clip||[]).map(c=>({n:Nz(c.n),d:c.d/Ln(c.n)}));
+ P.g=P.clip.length?p=>{let g=core(p);for(const c of P.clip)g=Math.max(g,Dt(c.n,p)-c.d);return g}:core;
+ // planar patches for clip faces (covering a big square, filtered later by |g|≈0)
+ const pts=[];pa.forEach(q=>{if(q.dummy)return;for(let i=0;i<=6;i++)for(let j=0;j<=12;j++)pts.push(q.S(i/6,j/12))});
+ const cen=M(pts.reduce((s,p)=>Ad(s,p),[0,0,0]),1/pts.length);const rad0=Math.max(...pts.map(p=>Ln(S(p,cen))))+2;
+ P.clip.forEach((c,ci)=>{const o=Ad(cen,M(c.n,c.d-Dt(c.n,cen)));const e1=Nz(Math.abs(c.n[0])<0.9?Cr(c.n,[1,0,0]):Cr(c.n,[0,1,0])),e2=Cr(c.n,e1);
+  pa.push({S:(a,b)=>Ad(o,Ad(M(e1,(2*a-1)*rad0),M(e2,(2*b-1)*rad0))),na:60,nb:60,clipf:ci})});
+ P.patches=pa.filter(q=>!q.dummy);P.feat=feat;return P}
+function mstrip(patch,G,lev=0,keep){// marching squares on patch for scalar G(p) -> segments of 3D points
+ const {S,na,nb}=patch;const P=[],Gv=[];for(let i=0;i<=na;i++){P.push([]);Gv.push([]);for(let j=0;j<=nb;j++){const p=S(i/na,(j+1e-3)/(nb+2e-3));P[i].push(p);Gv[i].push(G(p)-lev)}}
+ const seg=[];const ip=(i1,j1,i2,j2)=>{const a=Gv[i1][j1],b=Gv[i2][j2];const t=a/(a-b);const p=P[i1][j1],q=P[i2][j2];return[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t]};
+ for(let i=0;i<na;i++)for(let j=0;j<nb;j++){const c=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]];const s=c.map(([a,b])=>Gv[a][b]>0);const e=[];
+  for(let k=0;k<4;k++){const [a1,b1]=c[k],[a2,b2]=c[(k+1)%4];if(s[k]!==s[(k+1)%4])e.push(ip(a1,b1,a2,b2))}
+  const push=(a,b)=>{if(!keep||(keep(a)&&keep(b)))seg.push([a,b])};
+  if(e.length===2)push(e[0],e[1]);else if(e.length===4){push(e[0],e[1]);push(e[2],e[3])}}
+ return seg}
+function chain(seg){const key=p=>p.map(v=>Math.round(v*50)).join(',');const map=new Map();seg.forEach((s,i)=>{[0,1].forEach(k=>{const kk=key(s[k]);if(!map.has(kk))map.set(kk,[]);map.get(kk).push([i,k])})});
+ const used=new Set(),out=[];for(let i=0;i<seg.length;i++){if(used.has(i))continue;used.add(i);let line=[seg[i][0],seg[i][1]];
+  for(const dir of [1,0]){let guard=0;while(guard++<20000){const end=dir?line[line.length-1]:line[0];const nb=(map.get(key(end))||[]).find(([j])=>!used.has(j));if(!nb)break;used.add(nb[0]);const s=seg[nb[0]],q=s[1-nb[1]];if(dir)line.push(q);else line.unshift(q)}}
+  out.push(line)}return out}
+// resample a polyline so that consecutive points are <= h apart (visibility granularity)
+function dens(l,h=1.6){const o=[l[0]];for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i];const n=Math.ceil(Ln(S(b,a))/h);for(let k=1;k<=n;k++)o.push(Ad(a,M(S(b,a),k/n)))}return o}
+function genModel(spec){const all=spec.prims.map(mkPrim);const byId=Object.fromEntries(all.map(P=>[P.id,P]));
+ all.forEach(P=>{if(P.within){const W=byId[P.within],g0=P.g;P.g=p=>Math.max(g0(p),W.g(p))}});
+ const prims=all.filter(P=>!P.aux);const adds=prims.filter(P=>!P.sub),subs=prims.filter(P=>P.sub);
+ adds.forEach(A=>{A.mySubs=subs.filter(S=>!S.of||S.of.includes(A.id))});
+ const G=p=>{let a=1e9;for(const P of adds){let g=P.g(p);if(g<a){for(const S of P.mySubs){g=Math.max(g,-S.g(p));if(g>=a)break}a=Math.min(a,g)}}return a};
+ const inside=(p,e=0)=>G(p)<-e;
+ let bb=[1e9,1e9,1e9,-1e9,-1e9,-1e9];adds.forEach(P=>P.patches.forEach(pa=>{for(let i=0;i<=12;i++)for(let j=0;j<=24;j++){const p=pa.S(i/12,j/24);if(Math.abs(P.g(p))>1e-3||G(p)>1e-3)continue;for(let k=0;k<3;k++){bb[k]=Math.min(bb[k],p[k]);bb[k+3]=Math.max(bb[k+3],p[k])}}}));
+ const DIRS=[];{const N=48,ga=Math.PI*(3-Math.sqrt(5));for(let i=0;i<N;i++){const y=1-2*(i+0.5)/N,r=Math.sqrt(1-y*y);DIRS.push([r*Math.cos(ga*i),y,r*Math.sin(ga*i)])}}
+ const frOut=p=>{let o=0;for(const d of DIRS)if(G(Ad(p,M(d,0.3)))>0)o++;return o/DIRS.length};
+ const isEdge=p=>{const fr=frOut(p);return fr>0.03&&fr<0.97&&Math.abs(fr-0.5)>0.06};
+ const onB=p=>{const fr=frOut(p);return fr>0.03&&fr<0.97};
+ const visible=(p,d)=>{let t=0.5;for(let k=0;k<4000;k++){const q=[p[0]+d[0]*t,p[1]+d[1]*t,p[2]+d[2]*t];if(q[0]<bb[0]-1||q[1]<bb[1]-1||q[2]<bb[2]-1||q[0]>bb[3]+1||q[1]>bb[4]+1||q[2]>bb[5]+1)return true;const g=G(q);if(g<-0.03)return false;t+=Math.max(0.3,g*0.8)}return true};
+ const C=[];const VD={f:[0,1,0],t:[0,0,1],s:[-1,0,0]};
+ // feature curves
+ prims.forEach(P=>P.feat.forEach(l=>C.push({pts:dens(l),own:P.id,edge:true,views:'fts'})));
+ // self-clip edges
+ prims.forEach(P=>P.clip.forEach((c,ci)=>{let seg=[];P.patches.forEach(pa=>{if(pa.clipf!=null)return;seg=seg.concat(mstrip(pa,p=>Dt(c.n,p)-c.d,0))});
+  chain(seg).forEach(l=>C.push({pts:dens(l),own:P.id,edge:true,views:'fts'}))}));
+ // silhouettes per view
+ prims.forEach(P=>{for(const vk of 'fts'){const d=VD[vk];
+  if(P.kind==='rev'){const du=Dt(d,P.F.U),dv=Dt(d,P.F.V),dt=Dt(d,P.F.T);const A=Math.hypot(du,dv);if(A<1e-6)continue;
+   const base=Math.atan2(dv,du),cc=Math.acos(Math.max(-1,Math.min(1,(P.k*dt)/A)));[base+cc,base-cc].forEach(th=>C.push({pts:[...Array(121)].map((_,j)=>{const t=P.t0+(P.t1-P.t0)*j/120,r=P.r(t);return P.W(t,r*Math.cos(th),r*Math.sin(th))}),own:P.id,sil:true,views:vk}))}
+  else if(P.kind==='prism'){if(Math.abs(Dt(d,P.F.T))>0.99)continue;const pl=P.poly,n=pl.length;
+   const nd=i=>{const a=pl[i],b=pl[(i+1)%n];const eu=b[0]-a[0],ev=b[1]-a[1];return Dt(Ad(M(P.F.U,ev),M(P.F.V,-eu)),d)};
+   for(let i=0;i<n;i++){const s0=nd((i+n-1)%n),s1=nd(i);if((s0>0)!==(s1>0)){const a=pl[i];C.push({pts:[...Array(61)].map((_,j)=>P.W(P.t0+(P.t1-P.t0)*j/60,a[0],a[1])),own:P.id,sil:true,views:vk})}}}
+  else if(P.kind==='sph'){const c=P.W(0,0,0);const e1=Nz(Math.abs(d[0])<0.9?Cr(d,[1,0,0]):Cr(d,[0,1,0])),e2=Cr(d,e1);C.push({pts:[...Array(241)].map((_,i)=>{const a=i*Math.PI/120;return Ad(c,Ad(M(e1,P.R*Math.cos(a)),M(e2,P.R*Math.sin(a))))}),own:P.id,sil:true,views:vk})}
+  else if(P.kind==='revp'){const h=([t,th])=>{const rd=Ad(M(P.F.U,Math.cos(th)),M(P.F.V,Math.sin(th)));return Dt(rd,d)-P.rd(t)*Dt(P.F.T,d)};
+   const seg=mstrip({S:(a,b)=>[P.t0+(P.t1-P.t0)*a,2*Math.PI*b+0.37],na:120,nb:180},h).map(s=>s.map(([t,th])=>{const r=P.r(t);return P.W(t,r*Math.cos(th),r*Math.sin(th))}));chain(seg).forEach(l=>C.push({pts:dens(l),own:P.id,sil:true,views:vk}))}
+  else if(P.kind==='tor'){const f0=P.f0*DEG,f1=P.f1*DEG;const pa={S:(a,b)=>[f0+(f1-f0)*a,2*Math.PI*b+0.37],na:120,nb:160};
+   const h=([f,th])=>{const rd=Ad(M(P.F.U,Math.cos(f)),M(P.F.V,Math.sin(f)));return Math.sin(th)*Dt(P.F.T,d)+Math.cos(th)*Dt(rd,d)};
+   const seg=mstrip({S:pa.S,na:pa.na,nb:pa.nb},h).map(s=>s.map(([f,th])=>P.TP(f,th)));chain(seg).forEach(l=>C.push({pts:dens(l),own:P.id,sil:true,views:vk}))}}});
+ // intersections between primitive surfaces
+ const X=[];for(let i=0;i<prims.length;i++)for(let j=i+1;j<prims.length;j++){const A=prims[i],B=prims[j];let seg=[];
+  A.patches.forEach(pa=>{seg=seg.concat(mstrip(pa,B.g,0,p=>Math.abs(A.g(p))<0.05))});
+  B.patches.forEach(pa=>{if(pa.clipf==null)return;seg=seg.concat(mstrip(pa,A.g,0,p=>Math.abs(B.g(p))<0.05))});
+  const lines=chain(seg).filter(l=>l.length>1).map(l=>dens(l));
+  const onCap=(P,p)=>{if(P.clip.some(c=>Math.abs(Dt(c.n,p)-c.d)<0.05))return true;if(P.kind!=='rev'&&P.kind!=='prism')return false;const t=P.L(p)[0];return Math.abs(t-P.t0)<0.05||Math.abs(t-P.t1)<0.05};
+  const grad=(g,p)=>{const e=0.02;return Nz([g([p[0]+e,p[1],p[2]])-g([p[0]-e,p[1],p[2]]),g([p[0],p[1]+e,p[2]])-g([p[0],p[1]-e,p[2]]),g([p[0],p[1],p[2]+e])-g([p[0],p[1],p[2]-e])])};
+  const tang=p=>Math.abs(Dt(grad(A.g,p),grad(B.g,p)))>0.995;
+  const keep=lines.map(l=>l.map(p=>(onB(p)&&!(onCap(A,p)&&onCap(B,p))&&!tang(p))?p:null));
+  if(keep.some(l=>l.filter(p=>p).length>3))X.push({a:A,b:B,lines:keep})}
+ X.forEach(x=>x.lines.forEach(l=>C.push({pts:l,own:null,ix:x,views:'fts',pre:true})));
+ return{spec,prims,G,inside,isEdge,onB,visible,bb,C,X,VD}}
+function genLayout(m){const bb=m.bb;const z0=bb[2];const gT=-z0+18-bb[1];const Cx=bb[3]+18;
+ const V={f:p=>[p[0],-p[2]],t:p=>[p[0],p[1]+gT],s:p=>[Cx+(p[1]+gT+z0),-p[2]]};
+ return{V,gT,Cx,base:-z0,R:y=>y+gT+z0}}
+function genDraw(m,f,lay,curves,views,cls){const {V}=lay;
+ const keep=(c,p)=>{if(!p)return false;if(c.pre)return true;return c.sil?m.onB(p):m.isEdge(p)};
+ curves.forEach(c=>{const kp=c._kp||(c._kp=c.pts.map(p=>keep(c,p)));c._vis=c._vis||{};for(const vk of views){if(!c.views.includes(vk))continue;const d=m.VD[vk],pr=V[vk];let run=[],rv=null;const vc=c._vis[vk]||(c._vis[vk]=[]);
+  const flush=()=>{if(run.length>1)f.pl(run,(cls&&cls(c,rv))||(rv?'m':'h'));run=[]};
+  const N=c.pts.length-1;const V0=i=>{if(vc[i]==null){const a=c.pts[i],b=c.pts[i+1];vc[i]=m.visible([(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],d)}return vc[i]};
+  const ok=i=>kp[i]&&kp[i+1]&&Ln(S(c.pts[i],c.pts[i+1]))<=6;
+  for(let i=0;i<N;i+=5){const j=Math.min(N-1,i+5);let all=true;for(let k=i;k<=j;k++)if(!ok(k)){all=false;break}if(all&&vc[i+1]==null&&V0(i)===V0(j))for(let k=i+1;k<j;k++)vc[k]=vc[i]}
+  for(let i=0;i<N;i++){const a=c.pts[i],b=c.pts[i+1];if(!ok(i)){flush();rv=null;continue}
+   const vis=V0(i);if(rv!==vis){flush();rv=vis;run=[pr(a)]}else if(!run.length)run=[pr(a)];run.push(pr(b))}
+  flush()}})}
+function genCenters(m,f,lay,views){const {V}=lay;m.prims.forEach(P=>{if(P.sub)return;const ext=6;for(const vk of views){const d=m.VD[vk];
+  if(P.kind==='sph'){const c=P.W(0,0,0);const e1=Nz(Math.abs(d[0])<0.9?Cr(d,[1,0,0]):Cr(d,[0,1,0])),e2=Cr(d,e1);[e1,e2].forEach(e=>f.ln(V[vk](Ad(c,M(e,-(P.R+ext)))),V[vk](Ad(c,M(e,P.R+ext))),'c'));continue}
+  if(P.kind==='tor'){const pts=[...Array(41)].map((_,i)=>{const fa=(P.f0+(P.f1-P.f0)*i/40)*DEG;return P.W(0,P.R*Math.cos(fa),P.R*Math.sin(fa))});f.pl(pts.map(V[vk]),'c');continue}
+  const al=Math.abs(Dt(d,P.F.T));
+  let cu=0,cv=0;if(P.kind==='prism'){cu=P.poly.reduce((s,p)=>s+p[0],0)/P.poly.length;cv=P.poly.reduce((s,p)=>s+p[1],0)/P.poly.length}
+  const R=(P.kind==='rev'||P.kind==='revp')?Math.max(P.r0,P.r1):Math.max(...P.poly.map(p=>Math.hypot(p[0]-cu,p[1]-cv)));
+  if(al>0.99){const c=P.W(P.t0,cu,cv);const e1=[...P.F.U],e2=[...P.F.V];[e1,e2].forEach(e=>{if(Math.abs(Dt(e,d))>0.99)return;f.ln(V[vk](Ad(c,M(e,-(R+ext)))),V[vk](Ad(c,M(e,R+ext))),'c')})}
+  else if(P.kind==='rev'||P.kind==='revp'||(P.kind==='prism'&&P.cl))f.ln(V[vk](P.W(P.t0-ext,cu,cv)),V[vk](P.W(P.t1+ext,cu,cv)),'c')}})}
+function genLabels(m,f,lay,views){const {V}=lay;m.prims.forEach(P=>{if(P.sub)return;for(const vk of views){const d=m.VD[vk];let best=null;
+  const pts=[];const lp=P.patches.filter(q=>q.lat);const nj=Math.max(2,Math.round(24/Math.sqrt(lp.length))),ni=Math.max(3,Math.round(10/Math.sqrt(lp.length)));lp.forEach(q=>{for(let i=1;i<=ni;i++)for(let j=0;j<nj;j++)pts.push(q.S(i/(ni+1),(j+0.5)/nj))});
+  const ok=pts.filter(p=>Math.abs(m.G(p))<1e-3&&m.onB(p)&&m.visible(p,d));if(!ok.length)continue;
+  const pc=M(ok.map(V[vk]).reduce((s,p)=>Ad(s,p),[0,0]),1/ok.length);
+  for(const p of ok){const s=V[vk](p);const sc=Ln(S(s,pc));if(!best||sc<best.sc)best={s,sc}}
+  const dir=Nz(Ad(S(best.s,pc),[0.6,-0.8]));const L2=Ad(best.s,M(dir,12));f.pt(best.s,'dot');f.ln(best.s,L2,'t');f.ln(L2,Ad(L2,[dir[0]>0?9:-9,0]),'t');
+  f.raw(`<text x="${(L2[0]+(dir[0]>0?4.5:-4.5)).toFixed(2)}" y="${(L2[1]-1.8).toFixed(2)}" class="sm">${P.name}${vk==='f'?'″':vk==='t'?'′':'‴'}</text>`,L2)}})}
+function genTransfer(f,lay,p,cls='lk'){const {V,Cx,base}=lay;const t=V.t(p),s=V.s(p),R=t[1]-base;const c=[Cx,base];
+ f.ln(t,[Cx,t[1]],cls);if(R>0.5)f.arc(c,[Cx,t[1]],[Cx+R,base],cls);f.ln([Cx+R,base],s,cls)}
+function charPts(line){const pts=line.filter(p=>p);if(pts.length<2)return[];const idx=new Set();[0,1,2].forEach(k=>{let mi=0,ma=0;pts.forEach((p,i)=>{if(p[k]<pts[mi][k])mi=i;if(p[k]>pts[ma][k])ma=i});idx.add(mi);idx.add(ma)});
+ const out=[];[...idx].map(i=>pts[i]).forEach(p=>{if(!out.some(q=>Ln(S(p,q))<6))out.push(p)});return out}
+// development of the Д primitive
+function genDev(m,f,off,step){const P=m.prims.find(q=>q.dev);if(!P)return null;const others=m.prims.filter(q=>q!==P);
+ const G=p=>{let c=1;for(const q of others){if(q.sub&&q.of&&!q.of.includes(P.id))continue;let g=q.g(p);if(!q.sub&&q.mySubs)for(const S of q.mySubs)g=Math.max(g,-S.g(p));c=Math.min(c,g)}for(const cl of P.clip)c=Math.min(c,cl.d-Dt(cl.n,p));return c+0.03};
+ let map,lat,unit;
+ if(P.kind==='rev'){const k=P.k;if(Math.abs(k)<1e-9){map=(a,b)=>[2*Math.PI*P.r0*b,-(P.t1-P.t0)*a];}else{const ta=P.t0-P.r0/k,sq=Math.sqrt(1+k*k),sa=Math.abs(k)/sq;
+   map=(a,b)=>{const t=P.t0+(P.t1-P.t0)*a;const s=Math.abs(t-ta)*sq,ph=2*Math.PI*b*sa;return[s*Math.cos(ph-Math.PI/2-Math.PI*sa),-s*Math.sin(ph-Math.PI/2-Math.PI*sa)]}}
+  lat=P.patches[0]}
+ else{const pl=P.poly,n=pl.length,L=pl.map((a,i)=>Ln(S(pl[(i+1)%n],a))),cum=[0];L.forEach((l,i)=>cum.push(cum[i]+l));const tot=cum[n];
+  lat={S:(a,b)=>{const x=b*tot;let i=0;while(i<n-1&&x>cum[i+1])i++;const s=(x-cum[i])/L[i];const A=pl[i],B=pl[(i+1)%n];const t=P.t0+(P.t1-P.t0)*a;return P.W(t,A[0]+(B[0]-A[0])*s,A[1]+(B[1]-A[1])*s)},na:90,nb:Math.min(360,6*30*Math.max(1,Math.round(n/6)))};
+  map=(a,b)=>[b*tot,-(P.t1-P.t0)*a];const corner=i=>{const a=pl[(i+n-1)%n],b=pl[i],c=pl[(i+1)%n];const e1=Nz(S(b,a)),e2=Nz(S(c,b));return Math.abs(e1[0]*e2[1]-e1[1]*e2[0])>0.42||Dt(e1,e2)<0};
+  unit=cum.map(c=>c/tot).filter((_,i)=>i===n||corner(i));if(unit.length<4)unit=[...Array(13)].map((_,i)=>i/12)}
+ const tr=q=>[q[0]+off[0],q[1]+off[1]];const na=60,nb=lat.nb||180;
+ const Gg=[];for(let i=0;i<=na;i++){Gg.push([]);for(let j=0;j<=nb;j++)Gg[i].push(G(lat.S(i/na,j/nb)))}
+ const EX=m.spec.expl||{};step&&step(EX.dev1||'Д гадаргууг дэлгэнэ: '+(P.kind==='rev'?(Math.abs(P.k)<1e-9?'цилиндрийн хажуу гадаргуу нь тэгш өнцөгт болж дэлгэгдэнэ (урт нь πD).':'конусын хажуу гадаргуу нь S₀ оройтой дугуйн сектор болно. Секторын радиус нь конусын байгуулагчийн бодит урт, өнцөг нь 360°·r/|SA|.'):'призмийн талсуудыг нэг шулуун дээр дараалан тавина.')+' Байгуулагч (ирмэг) бүрийг дугаарлана.');
+ const gens=P.kind==='rev'?[...Array(13)].map((_,i)=>i/12):unit;
+ gens.forEach((b,i)=>{f.pl([0,0.5,1].map(a=>tr(map(a,b))),'t');if(i<gens.length-1||P.kind!=='rev')f.tx(tr(map(0,b)),String(i%(gens.length-1)+1),S(map(0,b),map(1,b)).map(v=>v||0.01),'sm')});
+ f.pl([...Array(nb+1)].map((_,j)=>tr(map(0,j/nb))),'t');f.pl([...Array(nb+1)].map((_,j)=>tr(map(1,j/nb))),'t');
+ if(P.kind==='rev'&&Math.abs(P.k)>1e-9){const ap=tr([0,0]);f.pt(ap);f.tx(ap,'S₀',[-0.4,-1],'sm');gens.forEach(b=>f.ln(ap,tr(map(0,b)),'t'))}
+ step&&step(EX.dev2||'Гадаргуу дээрх огтлолцлын шугамын цэг бүрийн байгуулагч дээрх байрлалыг (оройгоос/суурнаас бодит зайгаар) дэлгээс дээр тавьж, жигд муруйгаар холбоно. Бусад гадаргуу дотор орсон (эсвэл хасагдсан) хэсгийг саарлаар тэмдэглэв.');
+ for(let j=0;j<nb;j++){let i=0;while(i<na){if(Gg[i][j]<0&&Gg[i][j+1]<0){let k=i;while(k<na&&Gg[k+1][j]<0&&Gg[k+1][j+1]<0)k++;f.pg([map(i/na,j/nb),map(k/na+(k<na?1/na:0),j/nb),map(k/na+(k<na?1/na:0),(j+1)/nb),map(i/na,(j+1)/nb)].map(tr),'hatch');i=k+1}else i++}}
+ const segs=[];
+ for(let i=0;i<na;i++)for(let j=0;j<nb;j++){const c=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]];const s=c.map(([a,b])=>Gg[a][b]>0);const e=[];for(let k=0;k<4;k++){const [a1,b1]=c[k],[a2,b2]=c[(k+1)%4];if(s[k]!==s[(k+1)%4]){const ga=Gg[a1][b1],gb=Gg[a2][b2],t=ga/(ga-gb);e.push([(a1+(a2-a1)*t)/na,(b1+(b2-b1)*t)/nb])}}
+  if(e.length>=2)segs.push([map(...e[0]),map(...e[1])]);if(e.length===4)segs.push([map(...e[2]),map(...e[3])])}
+ segs.forEach(s=>f.ln(tr(s[0]),tr(s[1]),'r'));
+ const thick=(pts)=>{let run=[];pts.forEach(([a,b,g])=>{if(g>0)run.push(tr(map(a,b)));else{if(run.length>1)f.pl(run,'m');run=[]}});if(run.length>1)f.pl(run,'m')};
+ thick([...Array(nb+1)].map((_,j)=>[0,j/nb,Gg[0][j]]));thick([...Array(nb+1)].map((_,j)=>[1,j/nb,Gg[na][j]]));
+ thick([...Array(na+1)].map((_,i)=>[i/na,0,Gg[i][0]]));thick([...Array(na+1)].map((_,i)=>[i/na,1,Gg[i][nb]]));
+ return{P}}
+const GEN_CACHE={};
+// label placement that avoids overlapping earlier labels
+function mkLab(f){const used=[];return(q,txt)=>{const dirs=[[0.7,-0.7],[-0.7,-0.7],[0.7,0.7],[-0.7,0.7],[1,0],[-1,0],[0,-1],[0,1]];let best=dirs[0],bs=-1;
+  for(const d of dirs){const c=Ad(q,M(d,3.4));const s=Math.min(99,...used.map(u=>Ln(S(u,c))));if(s>bs){bs=s;best=d}if(s>6)break}
+  const c=Ad(q,M(best,3.4));used.push(c);f.tx(q,txt,best,'sm')}}
+function genSheet(spec,mode){const m=GEN_CACHE[spec.v]||(GEN_CACHE[spec.v]=genModel(spec)),f=new Fig();const lay=genLayout(m);const {V}=lay;
+ if(mode!=='dev'){
+  f.st(spec.expl&&spec.expl.intro||`Дүрсийг гадаргуунуудад задална: ${m.prims.map(P=>`${P.name} – ${P.desc}`).join('; ')}. Өгсөн нүүр ба хэвтээ проекцыг (контураар) зурна.`);
+  genCenters(m,f,lay,'ft');genDraw(m,f,lay,m.C.filter(c=>!c.ix),'ft');genLabels(m,f,lay,'ft');
+  f.ln([lay.Cx,-m.bb[5]-8],[lay.Cx,V.t([0,m.bb[4],0])[1]+6],'t');f.ln([m.bb[0]-8,lay.base],[V.s([0,m.bb[4],0])[0]+6,lay.base],'t');
+  f.st('Хажуугийн проекцыг нүүрний баруун талд байгуулна. Өндөр (z) нүүрнээс хэвтээ холбоос шугамаар шилжинэ. Өргөн (y)-ийг хэвтээ проекцоос нумаар эргүүлж (төв нь суурь шулуун ба босоо шугамын огтлолцол) шилжүүлнэ.');
+  m.prims.forEach(P=>{const ys=[];P.patches.forEach(pa=>{if(pa.clipf!=null)return;for(let i=0;i<=6;i++)for(let j=0;j<=24;j++){const p=pa.S(i/6,j/24);if(Math.abs(m.G(p))<1e-3)ys.push(p)}});if(!ys.length)return;const a=ys.reduce((x,p)=>p[1]<x[1]?p:x),b=ys.reduce((x,p)=>p[1]>x[1]?p:x);genTransfer(f,lay,a);genTransfer(f,lay,b)});
+  f.st(spec.expl&&spec.expl.side||'Хажуугийн проекцод гадаргуу бүрийн контурыг зурна. Хажуугаас (зүүнээс) харахад урд тал нь баруун гар талд гарна. Харагдахгүй ирмэгийг тасархай шугамаар зурна.');
+  genCenters(m,f,lay,'s');genDraw(m,f,lay,m.C.filter(c=>!c.ix),'s');genLabels(m,f,lay,'s');
+  if(mode==='views'){f.st('Огтлолцлын шугамуудыг (2-р бодлогод дэлгэрэнгүй) гурван проекцод нэмж, ил ба далд шугамыг тогтооно.');genDraw(m,f,lay,m.C.filter(c=>c.ix),'fts')}
+  else{let n=1;const lab=mkLab(f);
+   m.X.forEach(x=>{const ek=spec.expl&&spec.expl.ix&&(spec.expl.ix[x.a.id+x.b.id]||spec.expl.ix[x.b.id+x.a.id]);if(ek)f.st(ek);else{const hole=x.a.sub||x.b.sub;f.st(`${x.a.name} ∩ ${x.b.name} огтлолцол${hole?' (нүх/ховил)':''}. Эхлээд онцлог цэгүүдийг (хамгийн дээд/доод, зүүн/баруун, урд/хойд) олно, дараа нь завсрын цэгүүдийг туслах огтлогч хавтгай${[x.a,x.b].some(P=>P.kind==='sph')?' (бөмбөрцгийг тойргоор огтлох)':''}-аар олж, зөв дарааллаар холбоно.${x.a.kind==='prism'||x.b.kind==='prism'?' Проекцлогч гадаргуутай проекц дээр огтлолцлын шугам тэр гадаргуугийн контуртай давхцаж шууд олдоно.':''}`)}
+    const cps=[];x.lines.forEach(l=>{let run=[];l.forEach(p=>{if(p)run.push(p);else{cps.push(...charPts(run));run=[]}});cps.push(...charPts(run))});
+    const uniq=[];cps.forEach(p=>{if(!uniq.some(q=>Ln(S(p,q))<6))uniq.push(p)});
+    uniq.slice(0,6).forEach(p=>{f.ln(V.f(p),V.t(p),'lk');f.ln(V.f(p),V.s(p),'lk');genTransfer(f,lay,p);['f','t','s'].forEach(vk=>{const q=V[vk](p);f.pt(q);lab(q,String(n)+(vk==='f'?'″':vk==='t'?'′':'‴'))});n++});
+    genDraw(m,f,lay,m.C.filter(c=>c.ix===x),'fts',(c,v)=>v?'r':'rh')})}}
+ if(mode==='dev'||mode==='all'){const P=m.prims.find(q=>q.dev);if(P){const tmp=new Fig();genDev(m,tmp,[0,0]);const b=tmp.b;
+   const off=mode==='dev'?[0,0]:[V.s([0,m.bb[4],0])[0]+25-b[0],V.t([0,m.bb[1],0])[1]-b[1]];genDev(m,f,off,t=>f.st(t))}}
+ if(mode==='all'){const b=f.b;const fr=[b[0]-10,b[1]-10,b[2]+10,b[3]+34];f.raw(`<rect x="${fr[0]}" y="${fr[1]}" width="${fr[2]-fr[0]}" height="${fr[3]-fr[1]}" class="frame"/>`,[fr[0],fr[1]]);f.x([fr[2],fr[3]]);
+  const tb=[fr[2]-150,fr[3]-24];f.raw(`<g class="tb"><rect x="${tb[0]}" y="${tb[1]}" width="150" height="24"/><line x1="${tb[0]}" y1="${tb[1]+8}" x2="${tb[0]+60}" y2="${tb[1]+8}"/><line x1="${tb[0]}" y1="${tb[1]+16}" x2="${tb[0]+60}" y2="${tb[1]+16}"/><line x1="${tb[0]+20}" y1="${tb[1]}" x2="${tb[0]+20}" y2="${tb[1]+24}"/><line x1="${tb[0]+60}" y1="${tb[1]}" x2="${tb[0]+60}" y2="${tb[1]+24}"/>
+   <text x="${tb[0]+10}" y="${tb[1]+4}" class="tbt">Зурсан</text><text x="${tb[0]+10}" y="${tb[1]+12}" class="tbt">Шалгасан</text><text x="${tb[0]+10}" y="${tb[1]+20}" class="tbt">Авсан</text>
+   <text x="${tb[0]+105}" y="${tb[1]+9}" class="tbb">Гадаргуунуудын огтлолцол</text><text x="${tb[0]+105}" y="${tb[1]+17}" class="tbt">Вариант ${spec.v} · 4-р бие даалт</text></g>`)}
+ return{svg:f.svg(),m}}
+
+const VARS4={
+ 14:{v:14,expl:{"intro": "14-р вариант. Дүрс 4 гадаргуугаас тогтоно. Φ₁ – хэвтээ дөрвөн талт призм □60 (урт 70): урд, хойд талс нь π₂-той, дээд, доод талс нь π₁-тэй параллель. Φ₂ – босоо тэнхлэгтэй зүсэгдсэн конус (доод Ø120, дээд Ø60, өндөр 60). Φ₃ – босоо цилиндр Ø60 (π₁-д проекцлогч, өндөр 60…120). Φ₄ «Д» – хэвтээ тэнхлэгтэй конус (тэнхлэг j нь x-тэй параллель, z = 90 өндөрт; жижиг суурь Ø20). Конус Φ₂-ийн дээд суурь ба цилиндр Φ₃ ижил Ø60 тул тэдний заагт зөвхөн тойрог үүснэ. Эхлээд нүүр ба хэвтээ проекцыг контураар нь зурна.", "side": "Хажуугийн проекц (π₃): конус Φ₂ трапец, цилиндр Φ₃ тэгш өнцөгт болж харагдана. Φ₄ конусын тэнхлэг π₃-т перпендикуляр тул хажуу проекцод хоёр тойрог (жижиг суурь Ø20 ба огтлолцол) болж харагдана. Призм Φ₁ конусын ард (баруун талд) байгаа тул хажуугаас харахад далд — тасархай шугамаар зурна.", "ix": {"bk": "Φ₁ ∩ Φ₂ (призм ∩ конус). Призмийн урд, хойд талс (y = ±30) нь π₂-той параллель хавтгай бөгөөд конусыг гиперболоор огтолно. Хэвтээ проекц дээр огтлолцол нь призмийн талсын шулуун (y = ±30) дээр шууд байна. Нүүрний проекцыг конусын өргөрөг (хэвтээ туслах хавтгай) ашиглан олно: z өндөрт конусын огтлол нь r(z) = 60 − z/2 радиустай тойрог; хэвтээ проекц дээр энэ тойрог y = 30 шулууныг огтолсон цэгийн x-ийг аваад нүүрэнд тэр өндөрт тавина. Онцлог цэгүүд: хамгийн дээд цэг — конусын дээд суурь дээр (x = 0, z = 60), хамгийн доод цэг — суурь дээр (z = 0, x = √(60² − 30²) ≈ 52.0). Призмийн дээд талс конусын дээд суурьтай нэг хавтгайд (z = 60) байгаа тул тэнд шинэ шугам үүсэхгүй. Хажуу проекцод гипербол нь y = ±30 босоо шулуун болж давхцана.", "cd": "Φ₃ ∩ Φ₄ (цилиндр ∩ хэвтээ конус «Д»). Цилиндр Φ₃ хэвтээд проекцлогч тул огтлолцлын хэвтээ проекц нь цилиндрийн тойрог дээрх нум болж шууд олдоно. Нүүрний проекцыг олохдоо Φ₄-ийн тэнхлэгт перпендикуляр туслах хавтгай (x = const, хажуугийн түвшний хавтгай) авна: энэ хавтгай Φ₄ конусыг тойргоор, цилиндр Φ₃-ийг хоёр босоо байгуулагчаар огтолно; тэдгээрийн огтлолцлын цэгүүд нь хайж буй цэгүүд. Онцлог цэгүүд: хамгийн дээд ба доод цэг (Φ₄-ийн дээд, доод байгуулагч дээр, y = 0), хамгийн урд ба хойд цэг (Φ₄-ийн урд, хойд байгуулагч дээр, z = 90). Хажуу проекцод огтлолцол нь Φ₄-ийн тойрог хэлбэрийн муруй болж харагдана."}, "dev1": "Φ₄ «Д» конусын хажуу гадаргууг дэлгэнэ. Конусын орой S нь жижиг суурнаас 25 мм зүүн тийш байна. Жижиг суурийн байгуулагчийн бодит урт |SA| = √(25² + 10²) ≈ 26.9 мм. Дэлгээс нь S₀ төвтэй дугуйн сектор, түүний өнцөг φ = 360°·r / |SA| = 360°·10 / 26.9 ≈ 134°. Суурийн тойргийг 12 тэнцүү хувааж, байгуулагч бүрийг (1…12) сектор дээр S₀-оос татна.", "dev2": "Огтлолцлын шугамын цэг бүр Φ₄-ийн аль нэг байгуулагч дээр байна. Тэр цэгээс орой S хүртэлх бодит уртыг (хажуу эсвэл нүүрний проекцоос эргүүлэх аргаар олсон) тухайн байгуулагч дээр S₀-оос хэмжиж тавина. Цэгүүдийг жигд муруйгаар холбоход огтлолцлын шугамын дэлгээс (улаан) гарна. Цилиндр дотор орсон хэсгийг саарлаар тэмдэглэв — дэлгээсийн бодит хэлбэр нь жижиг суурийн нум ба улаан муруйн хоорондох хэсэг."},prims:[
+  {id:'b',name:'Φ₁',desc:'хэвтээ дөрвөн талт призм □60, урт 70',kind:'prism',ax:'z',poly:[[0,-30],[70,-30],[70,30],[0,30]],t0:0,t1:60},
+  {id:'k',name:'Φ₂',desc:'зүсэгдсэн конус Ø120/Ø60, өндөр 60',kind:'rev',ax:'z',c:[0,0],t0:0,t1:60,r0:60,r1:30},
+  {id:'c',name:'Φ₃',desc:'босоо цилиндр Ø60, z = 60…120',kind:'rev',ax:'z',c:[0,0],t0:60,t1:120,r0:30,r1:30},
+  {id:'d',name:'Φ₄',desc:'хэвтээ конус "Д" (жижиг суурь Ø20, тэнхлэг z = 90)',kind:'rev',ax:'x',c:[0,90],t0:-45,t1:-8,r0:10,r1:10+0.4*37,dev:true}]},
+ 15:{v:15,prims:[
+  {id:'c',name:'Φ₁',desc:'хэвтээ цилиндр Ø80, урт 165',kind:'rev',ax:'x',c:[0,40],t0:-82.5,t1:82.5,r0:40,r1:40},
+  {id:'h',name:'Φ₂',desc:'зургаан талт призм Ø80, дээд хавтгай тэнхлэгээс 60',kind:'prism',ax:'z',poly:[0,1,2,3,4,5].map(i=>[27.5+40*Math.cos(i*Math.PI/3),40*Math.sin(i*Math.PI/3)]),t0:40,t1:100},
+  {id:'d',name:'Φ₃',desc:'конус "Д" (жижиг суурь Ø30, өнцөг 20°)',kind:'rev',ax:'y',c:[-37.5,40],t0:20,t1:60,r0:15+Math.tan(Math.PI/9)*40,r1:15,dev:true}]},
+ 25:{v:25,prims:[
+  {id:'k',name:'Φ₁',desc:'зүсэгдсэн конус Ø120/Ø80, өндөр 100',kind:'rev',ax:'z',c:[0,0],t0:0,t1:100,r0:60,r1:40},
+  {id:'h',name:'Φ₂',desc:'зургаан талт призм "Д" Ø60, өндөр 120',kind:'prism',ax:'z',poly:[0,1,2,3,4,5].map(i=>[-30+30*Math.cos(i*Math.PI/3),30*Math.sin(i*Math.PI/3)]),t0:0,t1:120,dev:true},
+  {id:'c',name:'Φ₃',desc:'цилиндр Ø60, урагш 70',kind:'rev',ax:'y',c:[0,40],t0:0,t1:70,r0:30,r1:30}]}};
+const T20=Math.tan(20*DEG);
+Object.assign(VARS4,{
+ 1:{v:1,prims:[
+  {id:'k',name:'Φ₁',desc:'хэвтээ зүсэгдсэн конус Ø80/Ø120, урт 150',kind:'rev',ax:'x',c:[0,80],t0:0,t1:150,r0:40,r1:60},
+  {id:'d',name:'Φ₂',desc:'босоо цилиндр "Д" Ø70',kind:'rev',ax:'z',c:[75,0],t0:0,t1:80,r0:35,r1:35,dev:true},
+  {id:'s',name:'Φ₃',desc:'дээрээс зүссэн ховил R20 (нүх)',kind:'prism',ax:'y',poly:[[55,160],...PG.arc(75,120,20,180,360,24),[95,160]],t0:-70,t1:70,sub:true}]},
+ 2:{v:2,prims:[
+  {id:'c',name:'Φ₁',desc:'босоо цилиндр Ø100, өндөр 30',kind:'rev',ax:'z',t0:0,t1:30,r0:50,r1:50},
+  {id:'p',name:'Φ₂',desc:'хагас бөмбөрцөг R50',kind:'sph',R:50,clip:[{n:[0,0,1],d:0}]},
+  {id:'a',name:'Φ₃',desc:'босоо цилиндр Ø60, өндөр 60',kind:'rev',ax:'z',c:[-120,0],t0:-30,t1:30,r0:30,r1:30},
+  {id:'b',name:'Φ₄',desc:'холбогч хэвтээ цилиндр Ø40',kind:'rev',ax:'x',c:[0,0],t0:-120,t1:-20,r0:20,r1:20},
+  {id:'d',name:'Φ₅',desc:'хэвтээ цилиндр "Д" Ø60, урт 110',kind:'rev',ax:'y',c:[0,-50],t0:-55,t1:55,r0:30,r1:30,dev:true}]},
+ 3:{v:3,prims:[
+  {id:'c',name:'Φ₁',desc:'босоо цилиндр Ø100, өндөр 80',kind:'rev',ax:'z',t0:0,t1:80,r0:50,r1:50},
+  {id:'p',name:'Φ₂',desc:'хагас бөмбөрцөг R50',kind:'sph',R:50,o:[0,0,80],clip:[{n:[0,0,-1],d:-80}]},
+  {id:'t',name:'Φ₃',desc:'дээд цилиндр Ø45',kind:'rev',ax:'z',t0:100,t1:150,r0:22.5,r1:22.5},
+  {id:'d',name:'Φ₄',desc:'хэвтээ цилиндр "Д" Ø60',kind:'rev',ax:'x',c:[0,90],t0:0,t1:80,r0:30,r1:30,dev:true},
+  {id:'s',name:'Φ₅',desc:'зүүн талын ховил R30 (нүх)',kind:'prism',ax:'y',poly:PG.slot(-50,50,-50,80,30),t0:-60,t1:60,sub:true}]},
+ 4:{v:4,prims:[
+  {id:'b',name:'Φ₁',desc:'хэвтээ цилиндр Ø100, урт 155',kind:'rev',ax:'x',t0:0,t1:155,r0:50,r1:50},
+  {id:'s1',name:'Φ₂',desc:'хойд талын R160 зүсэлт',kind:'rev',ax:'z',c:[0,-180],t0:-60,t1:60,r0:160,r1:160,sub:true,of:['b']},
+  {id:'s2',name:'Φ₃',desc:'урд талын R160 зүсэлт',kind:'rev',ax:'z',c:[0,180],t0:-60,t1:60,r0:160,r1:160,sub:true,of:['b']},
+  {id:'c',name:'Φ₄',desc:'босоо цилиндр Ø50',kind:'rev',ax:'z',c:[115,0],t0:0,t1:70,r0:25,r1:25},
+  {id:'d',name:'Φ₅',desc:'урагш цилиндр "Д" Ø40',kind:'rev',ax:'y',c:[75,0],t0:0,t1:55,r0:20,r1:20,dev:true}]},
+ 5:{v:5,prims:[
+  {id:'h',name:'Φ₁',desc:'босоо хагас цилиндр R55, өндөр 100',kind:'rev',ax:'z',c:[75,0],t0:-50,t1:50,r0:55,r1:55,clip:[{n:[1,0,0],d:75}]},
+  {id:'c',name:'Φ₂',desc:'хэвтээ цилиндр Ø100, урт 95',kind:'rev',ax:'x',t0:75,t1:170,r0:50,r1:50},
+  {id:'q',name:'Φ₃',desc:'босоо дөрвөн талт призм □60',kind:'prism',ax:'z',poly:PG.ngon(105,0,30*Math.SQRT2,4,0),t0:0,t1:65},
+  {id:'d',name:'Φ₄',desc:'хэвтээ конус "Д" (жижиг суурь Ø40)',kind:'rev',ax:'x',t0:0,t1:50,r0:20,r1:45,dev:true}]},
+ 6:{v:6,prims:[
+  {id:'p',name:'Φ₁',desc:'бөмбөрцөг R80 (доод тал ба урд/хойд талаас зүсэгдсэн)',kind:'sph',R:80,clip:[{n:[0,0,-1],d:0},{n:[0,1,0],d:50},{n:[0,-1,0],d:50}]},
+  {id:'a',name:'Φ₂',desc:'зүүн босоо ховилон призм R20',kind:'prism',ax:'z',poly:PG.slot(-50,-10,-50,10,20),t0:30,t1:80},
+  {id:'d',name:'Φ₃',desc:'баруун босоо ховилон призм "Д" R20',kind:'prism',ax:'z',poly:PG.slot(50,-10,50,10,20),t0:30,t1:80,dev:true},
+  {id:'k',name:'Φ₄',desc:'конус (дээд Ø20, налуу 20°)',kind:'rev',ax:'z',t0:60,t1:90,r0:10+30*T20,r1:10}]},
+ 7:{v:7,approx:true,prims:[
+  {id:'c',name:'Φ₁',desc:'босоо цилиндр Ø100, өндөр 140',kind:'rev',ax:'z',t0:0,t1:140,r0:50,r1:50},
+  {id:'k',name:'Φ₂',desc:'урагш чиглэсэн конус (жижиг суурь Ø50)',kind:'rev',ax:'y',c:[0,105],t0:0,t1:65,r0:25+65*0.35,r1:25},
+  {id:'d',name:'Φ₃',desc:'хэвтээ цилиндр "Д" Ø64',kind:'rev',ax:'x',c:[0,40],t0:-90,t1:0,r0:32,r1:32,dev:true}]},
+ 8:{v:8,approx:true,prims:[
+  {id:'b',name:'Φ₁',desc:'босоо призм (R60 хагас дугуй + тэгш өнцөгт), өндөр 100',kind:'prism',ax:'z',poly:[...PG.arc(0,0,60,90,270,36),[80,-60],[80,60]],t0:0,t1:100},
+  {id:'bx',aux:true,kind:'prism',ax:'z',poly:[...PG.arc(0,0,60,90,270,36),[80,-60],[80,60]],t0:0,t1:100},
+  {id:'s',name:'Φ₂',desc:'R80 цилиндр зүсэлт',kind:'rev',ax:'y',c:[-60,100],t0:-70,t1:70,r0:80,r1:80,sub:true,of:['b']},
+  {id:'u',name:'Φ₃',desc:'20° хазайсан R25 ховилон хэсэг',kind:'prism',ax:[Math.sin(20*DEG),0,Math.cos(20*DEG)],o:[0,0,100],poly:[...PG.arc(0,0,25,180,360,24),[25,90],[-25,90]],t0:-110,t1:5,within:'bx'},
+  {id:'d',name:'Φ₄',desc:'хэвтээ цилиндр "Д" Ø40',kind:'rev',ax:'x',c:[0,70],t0:-50,t1:-10,r0:20,r1:20,dev:true}]}
+});
+const S2=Math.SQRT2;
+Object.assign(VARS4,{
+ 9:{v:9,approx:true,prims:[
+  {id:'p',name:'Φ₁',desc:'хагас бөмбөрцөг Ø160',kind:'sph',R:80,clip:[{n:[0,0,-1],d:0}]},
+  {id:'c',name:'Φ₂',desc:'хэвтээ цилиндр Ø60',kind:'rev',ax:'x',c:[0,50],t0:-100,t1:-40,r0:30,r1:30},
+  {id:'d',name:'Φ₃',desc:'трапец огтлолтой призм "Д"',kind:'prism',ax:'y',poly:[[-40,0],[40,0],[20,33],[-20,33]],t0:40,t1:90,dev:true}]},
+ 10:{v:10,prims:[
+  {id:'p',name:'Φ₁',desc:'хагас бөмбөрцөг Ø130',kind:'sph',R:65,clip:[{n:[0,0,-1],d:0}]},
+  {id:'c',name:'Φ₂',desc:'босоо цилиндр Ø50, өндөр 70',kind:'rev',ax:'z',c:[-40,0],t0:0,t1:70,r0:25,r1:25},
+  {id:'d',name:'Φ₃',desc:'таван талт призм "Д"',kind:'prism',ax:'y',poly:[[-40,0],[40,0],[40,15],[0,65],[-40,15]],t0:0,t1:75,dev:true}]},
+ 11:{v:11,approx:true,prims:[
+  {id:'d',name:'Φ₁',desc:'суурь зүсэгдсэн конус "Д" Ø160',kind:'rev',ax:'z',t0:0,t1:35,r0:80,r1:66,dev:true},
+  {id:'n',name:'Φ₂',desc:'R95 хүзүү (эргэлтийн гадаргуу, Ø55)',kind:'revp',ax:'z',t0:35,t1:85,prof:t=>122.5-Math.sqrt(Math.max(0,9025-(t-90)*(t-90)))},
+  {id:'p',name:'Φ₃',desc:'бөмбөрцөг (урд, хойд талаасаа зүсэгдсэн)',kind:'sph',R:42,o:[0,0,85],clip:[{n:[0,1,0],d:27},{n:[0,-1,0],d:27}]},
+  {id:'s1',name:'Φ₄',desc:'зүүн ховил R20',kind:'prism',ax:'z',poly:PG.slot(-45,0,-20,0,20),t0:-1,t1:36,sub:true,of:['d']},
+  {id:'s2',name:'Φ₅',desc:'баруун ховил R20',kind:'prism',ax:'z',poly:PG.slot(45,0,20,0,20),t0:-1,t1:36,sub:true,of:['d']}]},
+ 12:{v:12,prims:[
+  {id:'k',name:'Φ₁',desc:'зүсэгдсэн конус Ø120/Ø70, өндөр 60',kind:'rev',ax:'z',t0:0,t1:60,r0:60,r1:35},
+  {id:'c',name:'Φ₂',desc:'босоо цилиндр Ø70',kind:'rev',ax:'z',t0:60,t1:120,r0:35,r1:35},
+  {id:'h',name:'Φ₃',desc:'хэвтээ цилиндр Ø50, урт 110',kind:'rev',ax:'y',c:[-16,90],t0:-55,t1:55,r0:25,r1:25},
+  {id:'d',name:'Φ₄',desc:'хэвтээ цилиндр "Д" Ø45',kind:'rev',ax:'x',c:[0,30],t0:-80,t1:0,r0:22.5,r1:22.5,dev:true}]},
+ 13:{v:13,prims:[
+  {id:'h',name:'Φ₁',desc:'хагас цилиндр R60, урт 120',kind:'rev',ax:'y',t0:-60,t1:60,r0:60,r1:60,clip:[{n:[0,0,-1],d:0}]},
+  {id:'k',name:'Φ₂',desc:'босоо конус (дээд Ø20)',kind:'rev',ax:'z',t0:20,t1:110,r0:10+0.525*90,r1:10},
+  {id:'d',name:'Φ₃',desc:'хэвтээ цилиндр "Д" Ø40',kind:'rev',ax:'x',c:[0,110],t0:-30,t1:30,r0:20,r1:20,dev:true}]},
+ 16:{v:16,prims:[
+  {id:'b',name:'Φ₁',desc:'суурь цилиндр Ø130, өндөр 15',kind:'rev',ax:'z',t0:0,t1:15,r0:65,r1:65},
+  {id:'n',name:'Φ₂',desc:'R40 дугуйрсан хүзүү Ø50',kind:'revp',ax:'z',t0:15,t1:95,prof:t=>t>=55?25:Math.min(63,65-Math.sqrt(Math.max(0,1600-(t-55)*(t-55))))},
+  {id:'a',name:'Φ₃',desc:'зүүн ховилон призм R15',kind:'prism',ax:'z',poly:PG.slot(-40,0,-10,0,15),t0:15,t1:40},
+  {id:'d',name:'Φ₄',desc:'баруун ховилон призм "Д" R15',kind:'prism',ax:'z',poly:PG.slot(40,0,10,0,15),t0:15,t1:40,dev:true},
+  {id:'k',name:'Φ₅',desc:'хэвтээ конус Ø50/Ø80',kind:'rev',ax:'x',c:[0,90],t0:-32.5,t1:32.5,r0:25,r1:40}]},
+ 17:{v:17,approx:true,prims:[
+  {id:'c',name:'Φ₁',desc:'босоо цилиндр Ø100, өндөр 120',kind:'rev',ax:'z',t0:0,t1:120,r0:50,r1:50},
+  {id:'t',name:'Φ₂',desc:'тохой (тор), R80/R20',kind:'tor',o:[-55,0,130],ax:'y',R:50,r:30,f0:180,f1:270},
+  {id:'e',name:'Φ₄',desc:'тохойн шулуун хэсэг Ø60',kind:'rev',ax:'x',c:[0,80],t0:-55,t1:0,r0:30,r1:30},
+  {id:'d',name:'Φ₃',desc:'урагш конус "Д" (жижиг суурь Ø30)',kind:'rev',ax:'y',c:[0,40],t0:0,t1:75,r0:15+0.52*75,r1:15,dev:true}]},
+ 18:{v:18,prims:[
+  {id:'t',name:'Φ₁',desc:'тохой (тор) Ø80, R80',kind:'tor',ax:'y',R:80,r:40,f0:90,f1:180},
+  {id:'h',name:'Φ₂',desc:'хэвтээ цилиндр Ø80, урт 110',kind:'rev',ax:'x',c:[0,80],t0:0,t1:110,r0:40,r1:40},
+  {id:'u',name:'Φ₃',desc:'дээд цилиндр Ø60',kind:'rev',ax:'z',t0:80,t1:140,r0:30,r1:30},
+  {id:'r',name:'Φ₄',desc:'баруун босоо цилиндр Ø80',kind:'rev',ax:'z',c:[60,0],t0:0,t1:60,r0:40,r1:40},
+  {id:'d',name:'Φ₅',desc:'зүүн босоо цилиндр "Д" Ø65',kind:'rev',ax:'z',c:[-80,0],t0:0,t1:90,r0:32.5,r1:32.5,dev:true}]},
+ 19:{v:19,prims:[
+  {id:'p',name:'Φ₁',desc:'бөмбөрцөг Ø100',kind:'sph',R:50,o:[0,0,70]},
+  {id:'h',name:'Φ₂',desc:'хэвтээ цилиндр Ø50, урт 120',kind:'rev',ax:'y',c:[0,100],t0:-60,t1:60,r0:25,r1:25},
+  {id:'d',name:'Φ₃',desc:'босоо цилиндр "Д" Ø50',kind:'rev',ax:'z',c:[-25,0],t0:0,t1:70,r0:25,r1:25,dev:true}]},
+ 20:{v:20,approx:true,prims:[
+  {id:'p',name:'Φ₁',desc:'бөмбөрцөг Ø120',kind:'sph',R:60,o:[0,0,75]},
+  {id:'b',name:'Φ₂',desc:'босоо ховилон призм R25',kind:'prism',ax:'z',poly:PG.slot(-30,0,30,0,25),t0:0,t1:60},
+  {id:'d',name:'Φ₃',desc:'хэвтээ конус "Д" (жижиг суурь Ø30)',kind:'rev',ax:'x',c:[0,100],t0:-80,t1:-20,r0:15,r1:15+0.38*60,dev:true}]},
+ 21:{v:21,prims:[
+  {id:'k',name:'Φ₁',desc:'зүсэгдсэн конус Ø120/Ø40, өндөр 60',kind:'rev',ax:'z',t0:0,t1:60,r0:60,r1:20},
+  {id:'c',name:'Φ₂',desc:'босоо цилиндр Ø40',kind:'rev',ax:'z',t0:60,t1:110,r0:20,r1:20},
+  {id:'s',name:'Φ₃',desc:'хэвтээ цилиндр Ø30',kind:'rev',ax:'x',c:[0,85],t0:0,t1:35,r0:15,r1:15},
+  {id:'d',name:'Φ₄',desc:'дөрвөн талт призм "Д" □30',kind:'prism',ax:'y',poly:PG.ngon(0,30,15*S2,4,0),t0:0,t1:75,dev:true}]},
+ 22:{v:22,prims:[
+  {id:'p',name:'Φ₁',desc:'бөмбөрцөг Ø120',kind:'sph',R:60},
+  {id:'q',name:'Φ₂',desc:'дөрвөн талт призм □40',kind:'prism',ax:'y',poly:PG.ngon(20,15,20*S2,4,0),t0:-70,t1:0},
+  {id:'d',name:'Φ₃',desc:'босоо цилиндр "Д" Ø55',kind:'rev',ax:'z',c:[-25,15],t0:0,t1:70,r0:27.5,r1:27.5,dev:true}]},
+ 23:{v:23,prims:[
+  {id:'k',name:'Φ₁',desc:'зүсэгдсэн конус Ø120/Ø50, өндөр 90',kind:'rev',ax:'z',t0:0,t1:90,r0:60,r1:25},
+  {id:'p',name:'Φ₂',desc:'бөмбөрцөг Ø50',kind:'sph',R:25,o:[-25,0,90]},
+  {id:'d',name:'Φ₃',desc:'зургаан талт призм "Д" Ø55',kind:'prism',ax:'y',poly:PG.ngon(0,40,27.5,6,0),t0:0,t1:80,dev:true}]},
+ 24:{v:24,approx:true,prims:[
+  {id:'t',name:'Φ₁',desc:'хагас тор Ø60, R70',kind:'tor',ax:'y',R:70,r:30,f0:0,f1:180},
+  {id:'q',name:'Φ₂',desc:'дөрвөн талт призм □42',kind:'prism',ax:'z',poly:PG.ngon(0,0,21*S2,4,0),t0:60,t1:115},
+  {id:'d',name:'Φ₃',desc:'зүүн босоо цилиндр "Д" Ø40',kind:'rev',ax:'z',c:[-70,0],t0:0,t1:80,r0:20,r1:20,dev:true},
+  {id:'c',name:'Φ₄',desc:'баруун босоо цилиндр Ø40',kind:'rev',ax:'z',c:[70,0],t0:0,t1:80,r0:20,r1:20}]},
+ 26:{v:26,prims:[
+  {id:'p',name:'Φ₁',desc:'бөмбөрцөг Ø130',kind:'sph',R:65},
+  {id:'t',name:'Φ₂',desc:'тохой (тор) Ø65, R50',kind:'tor',o:[0,0,82.5],ax:'y',R:50,r:32.5,f0:180,f1:270},
+  {id:'d',name:'Φ₃',desc:'хэвтээ цилиндр "Д" Ø65',kind:'rev',ax:'x',c:[0,32.5],t0:0,t1:80,r0:32.5,r1:32.5,dev:true}]},
+ 27:{v:27,prims:[
+  {id:'c',name:'Φ₁',desc:'босоо цилиндр Ø120, өндөр 65',kind:'rev',ax:'z',t0:0,t1:65,r0:60,r1:60},
+  {id:'k',name:'Φ₂',desc:'зүсэгдсэн конус Ø120/Ø80',kind:'rev',ax:'z',t0:65,t1:120,r0:60,r1:40},
+  {id:'h',name:'Φ₃',desc:'зургаан талт призм Ø75',kind:'prism',ax:'y',poly:PG.ngon(0,65,37.5,6,0),t0:0,t1:75},
+  {id:'d',name:'Φ₄',desc:'хэвтээ цилиндр "Д" Ø80',kind:'rev',ax:'x',c:[0,65],t0:-75,t1:0,r0:40,r1:40,dev:true}]},
+ 28:{v:28,approx:true,prims:[
+  {id:'c1',name:'Φ₁',desc:'дээд цилиндр Ø120, өндөр 50',kind:'rev',ax:'z',t0:70,t1:120,r0:60,r1:60},
+  {id:'c2',name:'Φ₂',desc:'доод цилиндр Ø80',kind:'rev',ax:'z',t0:0,t1:70,r0:40,r1:40},
+  {id:'k',name:'Φ₃',desc:'зүүн конус R35',kind:'rev',ax:'z',c:[-80,0],t0:80,t1:120,r0:35,r1:22},
+  {id:'bx',name:'Φ₄',desc:'холбогч призм',kind:'prism',ax:'z',poly:PG.rect(-80,-35,-40,35),t0:80,t1:120},
+  {id:'s',name:'Φ₅',desc:'R20 ховил (нүх)',kind:'prism',ax:'z',poly:PG.slot(-80,0,-45,0,20),t0:79,t1:121,sub:true,of:['k','bx']},
+  {id:'d',name:'Φ₆',desc:'урагш цилиндр "Д" Ø60',kind:'rev',ax:'y',c:[0,70],t0:0,t1:70,r0:30,r1:30,dev:true}]},
+ 29:{v:29,prims:[
+  {id:'p',name:'Φ₁',desc:'бөмбөрцөг Ø120',kind:'sph',R:60},
+  {id:'c',name:'Φ₂',desc:'хэвтээ цилиндр Ø60, урт 160',kind:'rev',ax:'x',c:[0,-30],t0:-80,t1:80,r0:30,r1:30},
+  {id:'d',name:'Φ₃',desc:'дөрвөн талт призм "Д" □50',kind:'prism',ax:'z',poly:PG.ngon(0,0,25*S2,4,0),t0:0,t1:70,dev:true}]},
+ 30:{v:30,prims:[
+  {id:'b',name:'Φ₁',desc:'тэгш өнцөгт суурь 120×85×40',kind:'prism',ax:'z',poly:PG.rect(-60,-45,60,40),t0:0,t1:40},
+  {id:'c',name:'Φ₂',desc:'босоо цилиндр Ø90',kind:'rev',ax:'z',t0:40,t1:130,r0:45,r1:45},
+  {id:'r',name:'Φ₃',desc:'хэвтээ цилиндр Ø70',kind:'rev',ax:'x',c:[0,85],t0:0,t1:60,r0:35,r1:35},
+  {id:'d',name:'Φ₄',desc:'урагш цилиндр "Д" Ø60',kind:'rev',ax:'y',c:[-15,40],t0:0,t1:60,r0:30,r1:30,dev:true}]}
+});
+
+const g4=mode=>Q=>{const spec=VARS4[Q.v];const r=genSheet(spec,mode);return{svg:r.svg,ans:{views:'Гурван проекц',ix:`${r.m.X.length} огтлолцлын шугам`,dev:'Д гадаргуугийн дэлгээс',all:'Эцсийн зураг (А3)'}[mode],note:{views:'Нүүр ба хэвтээ проекцоос хажуугийн проекцыг нумаар шилжүүлж байгуулав.',ix:'Огтлолцлын шугам бүрийн онцлог цэгийг дугаарлаж, гурван проекцод холбоос шугамаар (ягаан) харуулав. Ил хэсэг улаан бүтэн, далд хэсэг улаан тасархай.',dev:'Д гадаргуугийн хажуу гадаргууг дэлгэж, огтлолцлын шугамыг (улаан) байгуулав. Саарал хэсэг нь бусад гадаргуу дотор орсон хэсэг.',all:'Багшийн жишээ шиг нэг хуудсанд: нүүр (зүүн дээд), хажуу (баруун дээд), хэвтээ (зүүн доод), дэлгээс, гарчгийн хүснэгт.'}[mode]}};
+const PROB4G=[['1-р бодлого','Хажуугийн проекц байгуул.',g4('views')],['2-р бодлого','Огтлолцлын шугам байгуул.',g4('ix')],['3-р бодлого','"Д" гадаргуугийн дэлгээс байгуул.',g4('dev')],['Эцсийн зураг','Бүгдийг нэг хуудсанд (жишээ зураг шиг).',g4('all')]];
+
 const ASG=[
  {id:'csh',title:'Цэг, шулуун, хавтгай',sub:'α(ABC) хавтгай ба DE шулуун · 1-р хүснэгт',n:5,data:DATA2,probs:PROB2},
- {id:'pr',title:'Проекц өөрчлөх арга',sub:'ABCD пирамид · 2-р хүснэгт',n:4,data:DATA,probs:PROB}];
+ {id:'pr',title:'Проекц өөрчлөх арга',sub:'ABCD пирамид · 2-р хүснэгт',n:4,data:DATA,probs:PROB},
+ {id:'og',title:'Гадаргуунуудын огтлолцол',sub:'Огтлолцол, дэлгээс · 3-р хүснэгт',vars:[...Array(30)].map((_,i)=>i+1),probs:PROB4G}];
 let cur=0;const vals={};
 const sel=document.getElementById('var'),tb=document.getElementById('coords'),out=document.getElementById('out'),tabs=document.getElementById('tabs');
 let inIframe=true;try{inIframe=window.self!==window.top}catch(e){}
@@ -528,7 +890,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-free
 function setup(){const a=ASG[cur];[...tabs.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===cur));
  document.getElementById('nav').innerHTML=a.probs.map((p,i)=>`<a href="#b${i+1}">${p[0]}</a>`).join('');
  note4.textContent='';
- if(a.vars){sel.innerHTML=a.vars.map(v=>`<option value="${v}">${v}</option>`).join('');sel.value=vals[a.id]||a.vars[0];note4.textContent='Энэ бие даалтын өгөгдөл нь вариант бүрийн зураг. Одоогоор '+a.vars.join(', ')+'-р вариант бэлэн (алхам бүр тайлбартай); бусдыг нэг нэгээр нэмнэ.';render();return}
+ if(a.vars){sel.innerHTML=a.vars.map(v=>`<option value="${v}">${v}${canSee(v)?(v===FREE?' (үнэгүй)':''):' (түгжээтэй)'}</option>`).join('');sel.value=vals[a.id]||FREE;render();return}
  if(a.params){sel.innerHTML=a.only.map(v=>`<option value="${v}">${v}</option>`).join('');sel.value=a.only[0];
   tb.innerHTML=`<tr><th style="text-align:left">Хэмжээ (мм)</th><th></th></tr>`+a.params.map(([k,l,v])=>`<tr><td style="font-size:14px">${l}</td><td style="width:90px"><input type="number" step="1" id="p_${k}" value="${v}" aria-label="${l}"></td></tr>`).join('');
   note4.textContent='Энэ бие даалтын өгөгдөл нь вариант бүрийн зураг тул одоогоор зөвхөн 25-р вариант (конус + зургаан талт призм + цилиндр) бэлэн. Хэмжээг өөрчилж болно.';render();return}
@@ -536,7 +898,7 @@ function setup(){const a=ASG[cur];[...tabs.children].forEach((b,i)=>b.setAttribu
  tb.innerHTML=`<tr><th></th><th>x</th><th>y</th><th>z</th></tr>`+N.slice(0,a.n).map((n,i)=>`<tr><th>${n}</th>${[0,1,2].map(k=>`<td><input type="number" step="1" id="c${i}${k}" aria-label="${n} ${'xyz'[k]}" ${ACC.admin?'':'readonly'}></td>`).join('')}</tr>`).join('');
  sel.value=vals[a.id]||FREE;fill(+sel.value);render()}
 const fill=v=>{const a=ASG[cur];if(a.params||a.vars){vals[a.id]=v;return}const d=a.data[v-1];vals[a.id]=v;for(let i=0;i<a.n;i++)for(let k=0;k<3;k++)document.getElementById(`c${i}${k}`).value=d[i*3+k]};
-function render(){const a=ASG[cur];if(!a.vars&&!canSee(+sel.value)){out.innerHTML=lockCard(+sel.value);return}if(a.vars){const sp=VARS4[+sel.value];tb.innerHTML=`<tr><th style="text-align:left">Вариант ${sp.v}: гадаргуунууд</th></tr>`+sp.prims.map(p=>`<tr><td style="font-size:15px"><b>${p.name}</b> – ${p.desc}${p.dev?' <b>(Д: дэлгээс)</b>':''}</td></tr>`).join('')}
+function render(){const a=ASG[cur];note4.textContent='';if(!canSee(+sel.value)){if(a.vars)tb.innerHTML='';out.innerHTML=lockCard(+sel.value);return}if(a.vars){const sp=VARS4[+sel.value];note4.textContent=sp.approx?'Анхаар: энэ вариантын зарим хэмжээ зураг дээр тавигдаагүй тул зургаас ойролцоогоор уншсан. Багшийн өгсөн зурагтай тулгаж шалгаарай.':'';if(!a._busy){a._busy=1;out.innerHTML='<p class="note" style="padding:30px 0;text-align:center">Зурж байна… (хэдэн секунд болно)</p>';setTimeout(()=>{try{render()}finally{a._busy=0}},40);return}tb.innerHTML=`<tr><th style="text-align:left">Вариант ${sp.v}: гадаргуунууд</th></tr>`+sp.prims.filter(p=>!p.aux).map(p=>`<tr><td style="font-size:15px"><b>${p.name}</b> – ${p.desc}${p.dev?' <b>(Д: дэлгээс)</b>':''}</td></tr>`).join('')}
  const P=a.vars?{v:+sel.value}:a.params?Object.fromEntries(a.params.map(([k,,v])=>[k,+(document.getElementById('p_'+k)?.value)||v])):N.slice(0,a.n).map((_,i)=>[0,1,2].map(k=>+document.getElementById(`c${i}${k}`).value||0));
  out.innerHTML=a.probs.map((pr,i)=>{let r;try{r=pr[2](P)}catch(e){r={svg:'<p>Энэ өгөгдлөөр зурж чадсангүй.</p>',ans:'—',note:String(e)}}
   return `<section class="sheet" id="b${i+1}"><div class="head"><h2>${pr[0]}</h2></div><p class="cond">${pr[1]}</p><div class="paper">${r.svg}</div><div class="steps" hidden></div>
