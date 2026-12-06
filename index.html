@@ -634,7 +634,7 @@ function genDraw(m,f,lay,curves,views,cls){const {V}=lay;
   for(let i=0;i<N;i++){const a=c.pts[i],b=c.pts[i+1];if(!ok(i)){flush();rv=null;continue}
    const vis=V0(i);if(rv!==vis){flush();rv=vis;run=[pr(a)]}else if(!run.length)run=[pr(a)];run.push(pr(b))}
   flush()}})}
-function genCenters(m,f,lay,views){const {V}=lay;m.prims.forEach(P=>{if(P.sub)return;const ext=6;for(const vk of views){const d=m.VD[vk];
+function genCenters(m,f,lay,views,only){const {V}=lay;m.prims.forEach(P=>{if(P.sub||(only&&P.id!==only))return;const ext=6;for(const vk of views){const d=m.VD[vk];
   if(P.kind==='sph'){const c=P.W(0,0,0);const e1=Nz(Math.abs(d[0])<0.9?Cr(d,[1,0,0]):Cr(d,[0,1,0])),e2=Cr(d,e1);[e1,e2].forEach(e=>f.ln(V[vk](Ad(c,M(e,-(P.R+ext)))),V[vk](Ad(c,M(e,P.R+ext))),'c'));continue}
   if(P.kind==='tor'){const pts=[...Array(41)].map((_,i)=>{const fa=(P.f0+(P.f1-P.f0)*i/40)*DEG;return P.W(0,P.R*Math.cos(fa),P.R*Math.sin(fa))});f.pl(pts.map(V[vk]),'c');continue}
   const al=Math.abs(Dt(d,P.F.T));
@@ -642,7 +642,7 @@ function genCenters(m,f,lay,views){const {V}=lay;m.prims.forEach(P=>{if(P.sub)re
   const R=(P.kind==='rev'||P.kind==='revp')?Math.max(P.r0,P.r1):Math.max(...P.poly.map(p=>Math.hypot(p[0]-cu,p[1]-cv)));
   if(al>0.99){const c=P.W(P.t0,cu,cv);const e1=[...P.F.U],e2=[...P.F.V];[e1,e2].forEach(e=>{if(Math.abs(Dt(e,d))>0.99)return;f.ln(V[vk](Ad(c,M(e,-(R+ext)))),V[vk](Ad(c,M(e,R+ext))),'c')})}
   else if(P.kind==='rev'||P.kind==='revp'||(P.kind==='prism'&&P.cl))f.ln(V[vk](P.W(P.t0-ext,cu,cv)),V[vk](P.W(P.t1+ext,cu,cv)),'c')}})}
-function genLabels(m,f,lay,views){const {V}=lay;m.prims.forEach(P=>{if(P.sub)return;for(const vk of views){const d=m.VD[vk];let best=null;
+function genLabels(m,f,lay,views,only){const {V}=lay;m.prims.forEach(P=>{if(P.sub||(only&&P.id!==only))return;for(const vk of views){const d=m.VD[vk];let best=null;
   const pts=[];const lp=P.patches.filter(q=>q.lat);const nj=Math.max(2,Math.round(24/Math.sqrt(lp.length))),ni=Math.max(3,Math.round(10/Math.sqrt(lp.length)));lp.forEach(q=>{for(let i=1;i<=ni;i++)for(let j=0;j<nj;j++)pts.push(q.S(i/(ni+1),(j+0.5)/nj))});
   const ok=pts.filter(p=>Math.abs(m.G(p))<1e-3&&m.onB(p)&&m.visible(p,d));if(!ok.length)continue;
   const pc=M(ok.map(V[vk]).reduce((s,p)=>Ad(s,p),[0,0]),1/ok.length);
@@ -672,11 +672,14 @@ function genDev(m,f,off,step){const P=m.prims.find(q=>q.dev);if(!P)return null;c
  f.pl([...Array(nb+1)].map((_,j)=>tr(map(0,j/nb))),'t');f.pl([...Array(nb+1)].map((_,j)=>tr(map(1,j/nb))),'t');
  if(P.kind==='rev'&&Math.abs(P.k)>1e-9){const ap=tr([0,0]);f.pt(ap);f.tx(ap,'S₀',[-0.4,-1],'sm');gens.forEach(b=>f.ln(ap,tr(map(0,b)),'t'))}
  step&&step(EX.dev2||'Гадаргуу дээрх огтлолцлын шугамын цэг бүрийн байгуулагч дээрх байрлалыг (оройгоос/суурнаас бодит зайгаар) дэлгээс дээр тавьж, жигд муруйгаар холбоно. Бусад гадаргуу дотор орсон (эсвэл хасагдсан) хэсгийг саарлаар тэмдэглэв.');
+ step&&step('Бусад гадаргуу дотор орсон (эсвэл нүхээр хасагдсан) хэсгийг байгуулагч бүр дээр тэмдэглэж саарлаар будна.');
  for(let j=0;j<nb;j++){let i=0;while(i<na){if(Gg[i][j]<0&&Gg[i][j+1]<0){let k=i;while(k<na&&Gg[k+1][j]<0&&Gg[k+1][j+1]<0)k++;f.pg([map(i/na,j/nb),map(k/na+(k<na?1/na:0),j/nb),map(k/na+(k<na?1/na:0),(j+1)/nb),map(i/na,(j+1)/nb)].map(tr),'hatch');i=k+1}else i++}}
+ step&&step('Огтлолцлын цэгүүдийг дэлгээс дээр тавьж, жигд улаан муруйгаар холбоно.');
  const segs=[];
  for(let i=0;i<na;i++)for(let j=0;j<nb;j++){const c=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]];const s=c.map(([a,b])=>Gg[a][b]>0);const e=[];for(let k=0;k<4;k++){const [a1,b1]=c[k],[a2,b2]=c[(k+1)%4];if(s[k]!==s[(k+1)%4]){const ga=Gg[a1][b1],gb=Gg[a2][b2],t=ga/(ga-gb);e.push([(a1+(a2-a1)*t)/na,(b1+(b2-b1)*t)/nb])}}
   if(e.length>=2)segs.push([map(...e[0]),map(...e[1])]);if(e.length===4)segs.push([map(...e[2]),map(...e[3])])}
  segs.forEach(s=>f.ln(tr(s[0]),tr(s[1]),'r'));
+ step&&step('Дэлгээсийн үлдэх хэсгийн контурыг зузаан шугамаар тодруулна.');
  const thick=(pts)=>{let run=[];pts.forEach(([a,b,g])=>{if(g>0)run.push(tr(map(a,b)));else{if(run.length>1)f.pl(run,'m');run=[]}});if(run.length>1)f.pl(run,'m')};
  thick([...Array(nb+1)].map((_,j)=>[0,j/nb,Gg[0][j]]));thick([...Array(nb+1)].map((_,j)=>[1,j/nb,Gg[na][j]]));
  thick([...Array(na+1)].map((_,i)=>[i/na,0,Gg[i][0]]));thick([...Array(na+1)].map((_,i)=>[i/na,1,Gg[i][nb]]));
@@ -686,22 +689,42 @@ const GEN_CACHE={};
 function mkLab(f){const used=[];return(q,txt)=>{const dirs=[[0.7,-0.7],[-0.7,-0.7],[0.7,0.7],[-0.7,0.7],[1,0],[-1,0],[0,-1],[0,1]];let best=dirs[0],bs=-1;
   for(const d of dirs){const c=Ad(q,M(d,3.4));const s=Math.min(99,...used.map(u=>Ln(S(u,c))));if(s>bs){bs=s;best=d}if(s>6)break}
   const c=Ad(q,M(best,3.4));used.push(c);f.tx(q,txt,best,'sm')}}
+function kindTxt(P){const f=v=>Math.round(v*10)/10;const d=v=>'Ø'+f(2*v);let t='';
+ if(P.kind==='rev'){t=Math.abs(P.r0-P.r1)<1e-6?`цилиндр ${d(P.r0)}: тэнхлэгээ татаад, тэнхлэгт перпендикуляр проекц дээр суурийн тойргийг зурна; нөгөө проекцод хоёр суурийг байгуулагчаар (контурын шулуунаар) холбож тэгш өнцөгт болгоно`:`конус ${d(P.r0)}/${d(P.r1)}: тэнхлэгээ татаад, хоёр суурийн тойргийг зураад, нөгөө проекцод тэдгээрийг контурын байгуулагчаар холбож трапец болгоно`}
+ else if(P.kind==='sph')t=`бөмбөрцөг R${f(P.R)}: төвөөс R радиустай тойргийг проекц бүрт зурна`+(P.clip.length?'; зүсэгдсэн хавтгай бүрийг шулуунаар татаж, илүү хэсгийг арилгана':'');
+ else if(P.kind==='tor')t=`тор (тохой) R${f(P.R)}, ${d(P.r)}: тэнхлэгийн шугамын нум R${f(P.R)}-ийг цэг-зураасаар татаад, түүнээс ±${f(P.r)} зайд гадна ба дотор нумыг зурна; төгсгөлийн тойргийг тэмдэглэнэ`;
+ else if(P.kind==='revp')t=`эргэлтийн гадаргуу: тэнхлэгийн хоёр талд профайлын муруйг тэгш хэмтэй зурж, дээд ба доод суурийн тойргийг тэмдэглэнэ`;
+ else t=`призм: проекцлогч проекц дээр суурийн олон өнцөгтийг (${P.poly.length>8?'нум ба шулуунаас тогтсон дүрс':P.poly.length+' оройтой'}) зураад, орой бүрээс ирмэгийг нөгөө проекцод холбоос шугамаар татна`;
+ if(P.clip&&P.clip.length&&P.kind!=='sph')t+='; зүсэгдсэн талыг шулуунаар хязгаарлана';
+ return t}
 function genSheet(spec,mode){const m=GEN_CACHE[spec.v]||(GEN_CACHE[spec.v]=genModel(spec)),f=new Fig();const lay=genLayout(m);const {V}=lay;
+ const own=id=>m.C.filter(c=>!c.ix&&c.own===id);const order=[...m.prims.filter(P=>!P.sub),...m.prims.filter(P=>P.sub)];
  if(mode!=='dev'){
-  f.st(spec.expl&&spec.expl.intro||`Дүрсийг гадаргуунуудад задална: ${m.prims.map(P=>`${P.name} – ${P.desc}`).join('; ')}. Өгсөн нүүр ба хэвтээ проекцыг (контураар) зурна.`);
-  genCenters(m,f,lay,'ft');genDraw(m,f,lay,m.C.filter(c=>!c.ix),'ft');genLabels(m,f,lay,'ft');
+  f.st(spec.expl&&spec.expl.intro||`Дүрсийг гадаргуунуудад задална: ${m.prims.map(P=>`${P.name} – ${P.desc}`).join('; ')}. Гадаргуу бүрийг дараалан нүүр (″) ба хэвтээ (′) проекцод зурна.`);
+  f.st('Эхлээд гадаргуу бүрийн тэнхлэг, төвийн шугамыг нимгэн цэг-зураасаар (– · –) татна. Нүүр ба хэвтээ проекцын хооронд холбоос шугамын зай үлдээнэ.');
+  genCenters(m,f,lay,'ft');
+  order.forEach(P=>{f.st(`${P.name} – ${P.desc}. Нүүр ба хэвтээ проекц: ${kindTxt(P)}.${P.sub?' Энэ нь нүх/зүсэлт тул түүний дотор орсон материалын шугамыг арилгана.':''} Харагдах ирмэгийг зузаан бүтэн, харагдахгүйг тасархай шугамаар зурна.`);
+   genDraw(m,f,lay,own(P.id),'ft');genLabels(m,f,lay,'ft',P.id)});
+  f.st('Хажуугийн проекцын байгуулалт: нүүрний баруун талд босоо, хэвтээ проекцын дээд талд хэвтээ туслах шулуун татна. Өндөр (z) нүүрнээс хэвтээ холбоос шугамаар, өргөн (y) хэвтээ проекцоос нумаар эргүүлж шилжинэ.');
   f.ln([lay.Cx,-m.bb[5]-8],[lay.Cx,V.t([0,m.bb[4],0])[1]+6],'t');f.ln([m.bb[0]-8,lay.base],[V.s([0,m.bb[4],0])[0]+6,lay.base],'t');
-  f.st('Хажуугийн проекцыг нүүрний баруун талд байгуулна. Өндөр (z) нүүрнээс хэвтээ холбоос шугамаар шилжинэ. Өргөн (y)-ийг хэвтээ проекцоос нумаар эргүүлж (төв нь суурь шулуун ба босоо шугамын огтлолцол) шилжүүлнэ.');
-  m.prims.forEach(P=>{const ys=[];P.patches.forEach(pa=>{if(pa.clipf!=null)return;for(let i=0;i<=6;i++)for(let j=0;j<=24;j++){const p=pa.S(i/6,j/24);if(Math.abs(m.G(p))<1e-3)ys.push(p)}});if(!ys.length)return;const a=ys.reduce((x,p)=>p[1]<x[1]?p:x),b=ys.reduce((x,p)=>p[1]>x[1]?p:x);genTransfer(f,lay,a);genTransfer(f,lay,b)});
-  f.st(spec.expl&&spec.expl.side||'Хажуугийн проекцод гадаргуу бүрийн контурыг зурна. Хажуугаас (зүүнээс) харахад урд тал нь баруун гар талд гарна. Харагдахгүй ирмэгийг тасархай шугамаар зурна.');
-  genCenters(m,f,lay,'s');genDraw(m,f,lay,m.C.filter(c=>!c.ix),'s');genLabels(m,f,lay,'s');
-  if(mode==='views'){f.st('Огтлолцлын шугамуудыг (2-р бодлогод дэлгэрэнгүй) гурван проекцод нэмж, ил ба далд шугамыг тогтооно.');genDraw(m,f,lay,m.C.filter(c=>c.ix),'fts')}
+  order.forEach(P=>{f.st(`${P.name}-ийн хажуугийн (‴) проекц: хамгийн урд ба хамгийн хойд цэгийг хэвтээ проекцоос нумаар, өндрийг нүүрнээс шилжүүлж, ${kindTxt(P).split(':')[0]}-ийн контурыг зурна. Зүүнээс харахад урд тал баруун гар талд гарна.`);
+   const ys=[];P.patches.forEach(pa=>{if(pa.clipf!=null)return;for(let i=0;i<=6;i++)for(let j=0;j<=24;j++){const p=pa.S(i/6,j/24);if(Math.abs(m.G(p))<1e-3)ys.push(p)}});
+   if(ys.length){const a=ys.reduce((x,p)=>p[1]<x[1]?p:x),b=ys.reduce((x,p)=>p[1]>x[1]?p:x);genTransfer(f,lay,a);genTransfer(f,lay,b)}
+   genCenters(m,f,lay,'s',P.id);genDraw(m,f,lay,own(P.id),'s');genLabels(m,f,lay,'s',P.id)});
+  if(mode==='views'){f.st('Огтлолцлын шугамуудыг (2-р бодлогод алхам алхмаар) гурван проекцод нэмж, ил ба далд хэсгийг тогтооно.');genDraw(m,f,lay,m.C.filter(c=>c.ix),'fts')}
   else{let n=1;const lab=mkLab(f);
    m.X.forEach(x=>{const ek=spec.expl&&spec.expl.ix&&(spec.expl.ix[x.a.id+x.b.id]||spec.expl.ix[x.b.id+x.a.id]);if(ek)f.st(ek);else{const hole=x.a.sub||x.b.sub;f.st(`${x.a.name} ∩ ${x.b.name} огтлолцол${hole?' (нүх/ховил)':''}. Эхлээд онцлог цэгүүдийг (хамгийн дээд/доод, зүүн/баруун, урд/хойд) олно, дараа нь завсрын цэгүүдийг туслах огтлогч хавтгай${[x.a,x.b].some(P=>P.kind==='sph')?' (бөмбөрцгийг тойргоор огтлох)':''}-аар олж, зөв дарааллаар холбоно.${x.a.kind==='prism'||x.b.kind==='prism'?' Проекцлогч гадаргуутай проекц дээр огтлолцлын шугам тэр гадаргуугийн контуртай давхцаж шууд олдоно.':''}`)}
     const cps=[];x.lines.forEach(l=>{let run=[];l.forEach(p=>{if(p)run.push(p);else{cps.push(...charPts(run));run=[]}});cps.push(...charPts(run))});
     const uniq=[];cps.forEach(p=>{if(!uniq.some(q=>Ln(S(p,q))<6))uniq.push(p)});
-    uniq.slice(0,6).forEach(p=>{f.ln(V.f(p),V.t(p),'lk');f.ln(V.f(p),V.s(p),'lk');genTransfer(f,lay,p);['f','t','s'].forEach(vk=>{const q=V[vk](p);f.pt(q);lab(q,String(n)+(vk==='f'?'″':vk==='t'?'′':'‴'))});n++});
-    genDraw(m,f,lay,m.C.filter(c=>c.ix===x),'fts',(c,v)=>v?'r':'rh')})}}
+    const pick=uniq.slice(0,6);
+    const ext=k=>[Math.min(...pick.map(q=>q[k])),Math.max(...pick.map(q=>q[k]))];const EZ=ext(2),EX2=ext(0),EY=ext(1);
+    pick.forEach(p=>{const ws=[];if(p[2]>EZ[1]-0.5)ws.push('хамгийн дээд');else if(p[2]<EZ[0]+0.5)ws.push('хамгийн доод');if(p[0]<EX2[0]+0.5)ws.push('хамгийн зүүн');else if(p[0]>EX2[1]-0.5)ws.push('хамгийн баруун');if(p[1]>EY[1]-0.5)ws.push('хамгийн урд');else if(p[1]<EY[0]+0.5)ws.push('хамгийн хойд');
+     const why=ws.length?ws.join(', '):'онцлог';
+     f.st(`${n}-р цэг (${why} цэг): гадаргуунуудын контур/байгуулагчийн огтлолцлоор нэг проекц дээр олоод, холбоос шугамаар бусад хоёр проекцод шилжүүлж ${n}″, ${n}′, ${n}‴ гэж тэмдэглэнэ.`);
+     f.ln(V.f(p),V.t(p),'lk');f.ln(V.f(p),V.s(p),'lk');genTransfer(f,lay,p);['f','t','s'].forEach(vk=>{const q=V[vk](p);f.pt(q);lab(q,String(n)+(vk==='f'?'″':vk==='t'?'′':'‴'))});n++});
+    f.st(`Завсрын цэгүүдийг туслах хавтгайгаар нэмж олоод, бүх цэгийг дарааллаар нь жигд муруйгаар холбож ${x.a.name} ∩ ${x.b.name} огтлолцлын шугамыг гурван проекцод зурна. Харагдах хэсгийг улаан бүтэн, харагдахгүйг улаан тасархай шугамаар.`);
+    genDraw(m,f,lay,m.C.filter(c=>c.ix===x),'fts',(c,v)=>v?'r':'rh')});
+   f.st('Эцэст нь бүх проекцыг шалгаж, гадаргуунуудын огтлолцолд нуугдсан ирмэгийг тасархай болгож, илүү байгуулалтын шугамыг нимгэн үлдээнэ.')}}
  if(mode==='dev'||mode==='all'){const P=m.prims.find(q=>q.dev);if(P){const tmp=new Fig();genDev(m,tmp,[0,0]);const b=tmp.b;
    const off=mode==='dev'?[0,0]:[V.s([0,m.bb[4],0])[0]+25-b[0],V.t([0,m.bb[1],0])[1]-b[1]];genDev(m,f,off,t=>f.st(t))}}
  if(mode==='all'){const b=f.b;const fr=[b[0]-10,b[1]-10,b[2]+10,b[3]+34];f.raw(`<rect x="${fr[0]}" y="${fr[1]}" width="${fr[2]-fr[0]}" height="${fr[3]-fr[1]}" class="frame"/>`,[fr[0],fr[1]]);f.x([fr[2],fr[3]]);
