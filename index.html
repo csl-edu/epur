@@ -948,15 +948,18 @@ async function loadMe(u){const r=doc(db,'users',u.uid);const sn=await getDoc(r);
  updateDoc(r,{lastLogin:serverTimestamp(),email:u.email||'',name:u.displayName||''}).catch(()=>{});return sn.data()}
 window.EPUR_REQUEST=async v=>{const u=auth.currentUser;await updateDoc(doc(db,'users',u.uid),{requests:arrayUnion(v),requestedAt:serverTimestamp()});ACC.requests.add(v)};
 async function adminPanel(){let box=document.getElementById('admin');if(!box){box=el('section',{id:'admin'});document.querySelector('main .wrap').prepend(box)}
- box.innerHTML='';const q=el('input',{type:'search',placeholder:'Имэйл эсвэл нэрээр хайх'});const rf=el('button',{type:'button',textContent:'Шинэчлэх'});
+ box.innerHTML='';const q=el('input',{type:'search',placeholder:'Имэйл эсвэл нэрээр хайх'});const allc=el('input',{type:'checkbox'});const cnt=el('p',{className:'note'});const rf=el('button',{type:'button',textContent:'Шинэчлэх'});
  const P=window.PAY||{};const fp=el('input',{placeholder:'Үнэ (жишээ: 1 вариант — 10 000₮)',value:P.price||''}),fb=el('input',{placeholder:'Банк',value:P.bank||''}),fa=el('input',{placeholder:'Дансны дугаар',value:P.acct||''}),fn=el('input',{placeholder:'Хүлээн авагчийн нэр',value:P.name||''});
  const sv=el('button',{type:'button',textContent:'Хадгалах'}),msg=el('span',{className:'note'});
  sv.onclick=async()=>{sv.disabled=true;msg.textContent='';const d={price:fp.value.trim(),bank:fb.value.trim(),acct:fa.value.trim(),name:fn.value.trim()};try{await setDoc(doc(db,'config','pay'),d);window.PAY=d;msg.textContent='Хадгаллаа ✓';window.EPUR_RERENDER&&window.EPUR_RERENDER()}catch(e){msg.textContent='Алдаа: '+e.code}sv.disabled=false};
  box.append(el('h2',{textContent:'Төлбөрийн мэдээлэл'}),el('p',{className:'note',textContent:'Энд бичсэн мэдээлэл түгжээтэй вариант дээр харагдана.'}),el('div',{className:'payf'},fp,fb,fa,fn,el('div',{},sv,' ',msg)),el('hr'));
- box.append(el('h2',{textContent:'Админ: хэрэглэгчид ба нээсэн вариантууд'}),el('p',{className:'note',textContent:'"Төлсөн гэсэн хүсэлт" баганад шинэ хүсэлтүүд улаанаар харагдана: дансны хуулгаасаа төлбөр орсныг шалгаад "Нээх" дарна. Эсвэл вариантын дугаарыг гараар бичээд нээж болно. Нээсэн вариант тухайн хүнд хоёр бие даалтад хоёуланд нь нээгдэнэ. 14-р вариант бүгдэд үнэгүй.'}),el('div',{className:'tools'},q,rf));
+ box.append(el('h2',{textContent:'Админ: хэрэглэгчид ба нээсэн вариантууд'}),el('p',{className:'note',textContent:'"Төлсөн гэсэн хүсэлт" баганад шинэ хүсэлтүүд улаанаар харагдана: дансны хуулгаасаа төлбөр орсныг шалгаад "Нээх" дарна. Эсвэл вариантын дугаарыг гараар бичээд нээж болно. Нээсэн вариант тухайн хүнд хоёр бие даалтад хоёуланд нь нээгдэнэ. 14-р вариант бүгдэд үнэгүй.'}),el('div',{className:'tools'},q,rf,el('label',{style:'display:flex;align-items:center;gap:6px;font-size:14px'},allc,'Хоосон бүртгэлийг харуулах')),cnt);
  const tb=el('tbody');box.append(el('table',{},el('thead',{},el('tr',{},...['Хэрэглэгч','Бүртгүүлсэн','Төлсөн гэсэн хүсэлт','Нээсэн вариант','Нэмэх'].map(h=>el('th',{textContent:h})))),tb));
- let rows=[];const draw=()=>{tb.innerHTML='';const f=q.value.trim().toLowerCase();
-  rows.filter(r=>!f||(r.email+' '+r.name).toLowerCase().includes(f)).forEach(r=>{const ul=(r.unlocked||[]).slice().sort((a,b)=>a-b);
+ let rows=[];const act=r=>(r.unlocked||[]).length>0||(r.requests||[]).some(v=>!(r.unlocked||[]).includes(v));
+ const draw=()=>{tb.innerHTML='';const f=q.value.trim().toLowerCase();const vis=rows.filter(r=>(f?(r.email+' '+r.name).toLowerCase().includes(f):(allc.checked||act(r))));
+  const hid=rows.length-rows.filter(act).length;cnt.textContent=`Нийт ${rows.length} бүртгэл · ${rows.filter(act).length} нь төлбөр/хүсэлттэй`+(!allc.checked&&!f&&hid?` · ${hid} хоосон бүртгэл нуугдсан (имэйлээр хайвал гарна)`:'');
+  if(!vis.length)tb.append(el('tr',{},el('td',{className:'note',textContent:f?'Ийм хэрэглэгч олдсонгүй.':'Одоогоор төлбөр төлсөн эсвэл хүсэлт илгээсэн хэрэглэгч алга.'})));
+  vis.forEach(r=>{const ul=(r.unlocked||[]).slice().sort((a,b)=>a-b);
    const chips=el('td');ul.forEach(v=>{const x=el('button',{type:'button',textContent:'×',title:'Хаах'});x.onclick=async()=>{if(!confirm(`${r.email}-д ${v}-р вариантыг хаах уу?`))return;await updateDoc(doc(db,'users',r.id),{unlocked:arrayRemove(v)});r.unlocked=ul.filter(z=>z!==v);draw()};chips.append(el('span',{className:'chip'},String(v),x))});
    if(!ul.length)chips.append(el('span',{className:'note',textContent:'—'}));
    const rq=(r.requests||[]).filter(v=>!ul.includes(v)).sort((a,b)=>a-b);const reqs=el('td');
@@ -969,7 +972,7 @@ async function adminPanel(){let box=document.getElementById('admin');if(!box){bo
    const d=r.createdAt&&r.createdAt.toDate?r.createdAt.toDate().toLocaleDateString('mn-MN'):'';
    tb.append(el('tr',{className:rq.length?'pend':''},el('td',{},el('b',{textContent:r.name||'(нэргүй)'}),el('br'),r.email),el('td',{textContent:d}),reqs,chips,el('td',{},el('div',{className:'add'},inp,ok))))})};
  const load=async()=>{rf.disabled=true;try{const sn=await getDocs(collection(db,'users'));rows=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>{const pa=(a.requests||[]).some(v=>!(a.unlocked||[]).includes(v)),pb=(b.requests||[]).some(v=>!(b.unlocked||[]).includes(v));return (pb-pa)||((b.requestedAt?.seconds||b.createdAt?.seconds||0)-(a.requestedAt?.seconds||a.createdAt?.seconds||0))});draw()}catch(e){tb.innerHTML='';tb.append(el('tr',{},el('td',{textContent:'Жагсаалт ачаалж чадсангүй: '+e.code})))}rf.disabled=false};
- q.oninput=draw;rf.onclick=load;load()}
+ q.oninput=draw;allc.onchange=draw;rf.onclick=load;load()}
 onAuthStateChanged(auth,async u=>{document.body.classList.toggle('locked',!u);bar.textContent='';
  ACC.admin=false;ACC.unlocked=new Set();ACC.requests=new Set();ACC.email='';document.getElementById('admin')?.remove();
  if(u){if(u.photoURL){const im=document.createElement('img');im.src=u.photoURL;im.alt='';im.referrerPolicy='no-referrer';bar.append(im)}
