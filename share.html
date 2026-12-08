@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Гадаргуунуудын огтлолцол · вариант</title>
+<style>
+:root{color-scheme:light;--bg:#eef0f2;--ink:#16191c;--mute:#555b61;--line:#cfd4d9;--red:#c4161c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "PT Sans",system-ui,sans-serif}
+header,main{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+header{padding-top:clamp(20px,4vw,40px)}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.1;margin:0 0 6px}
+header p{margin:0;color:var(--mute)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;background:#fff}
+section{margin:26px 0 40px}
+h2{font-size:22px;margin:0 0 4px}
+.note{color:var(--mute);margin:0 0 10px}
+.paper{background:#fff;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.06);padding:clamp(6px,1.5vw,14px);overflow-x:auto}
+.paper>svg{display:block;width:100%;height:auto;min-width:620px;max-width:none!important}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+.bar button{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+.bar span{color:var(--mute);font-size:14px}
+.step{background:#fff;border-left:4px solid var(--red);padding:10px 14px;border-radius:4px;margin:0 0 10px;min-height:3.2em}
+.paper g[data-s].off{display:none}
+.paper g[data-s].now *{stroke:#1d5fd1!important}
+.paper g[data-s].now text{fill:#1d5fd1!important}
+</style></head><body>
+<header><h1 id="ttl">Гадаргуунуудын огтлолцол</h1><p id="sub">Дүрслэх геометрийн 4-р бие даалт · ШУТИС</p><nav id="nav"></nav></header>
+<main id="out"><p>Зурж байна… (хэдэн секунд болно)</p></main>
+<script>
+{
+// Хуваалцах вариантуудыг энд жагсаана
+const SHARE=[16];
+const out=document.getElementById('out'),nav=document.getElementById('nav');
+const q=new URLSearchParams(location.search);const v=+(q.get('v')||16);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+(async()=>{
+ if(!SHARE.includes(v)){out.innerHTML='<p>Энэ вариантыг хуваалцаагүй байна.</p>';return}
+ try{
+  const h=await fetch('./index.html?x='+Date.now(),{cache:'no-store'}).then(r=>r.text());
+  const a=h.indexOf('<script>')+8,b=h.indexOf('const ASG=[');
+  const E=new Function(h.slice(a,b)+'\nreturn {g4,VARS4};}')();
+  const sp=E.VARS4[v];
+  document.getElementById('ttl').textContent=v+'-р вариант · Гадаргуунуудын огтлолцол';
+  document.title=v+'-р вариант · 4-р бие даалт';
+  const list=[['etsiin','Эцсийн зураг','all'],['b1','1-р бодлого · Хажуугийн проекц','views'],['b2','2-р бодлого · Огтлолцлын шугам','ix'],['b3','3-р бодлого · «Д» гадаргуугийн дэлгээс','dev']];
+  nav.innerHTML=list.map(([id,t])=>`<a href="#${id}">${esc(t.split(' · ')[0])}</a>`).join('');
+  out.innerHTML='';
+  for(const [id,t,mode] of list){
+   await new Promise(r=>setTimeout(r,20));
+   const r=E.g4(mode)({v});
+   const sec=document.createElement('section');sec.id=id;
+   sec.innerHTML=`<h2>${esc(t)}</h2><p class="note">${esc(r.note||'')}</p><div class="bar"><button data-a="first">⏮ Эхнээс</button><button data-a="prev">◀ Өмнөх</button><button data-a="next">Дараах ▶</button><button data-a="all">Бүгдийг харах</button><span></span></div><div class="step"></div><div class="paper">${r.svg}</div>`;
+   out.append(sec);
+   const svg=sec.querySelector('svg'),steps=JSON.parse(decodeURIComponent(svg.dataset.steps||'%5B%5D'));
+   const gs=[...svg.querySelectorAll('g[data-s]')],info=sec.querySelector('.bar span'),box=sec.querySelector('.step');
+   let k=steps.length;
+   const show=()=>{gs.forEach(g=>{const s=+g.dataset.s;g.classList.toggle('off',s>k);g.classList.toggle('now',s===k&&k<steps.length)});
+    info.textContent=`Алхам ${k} / ${steps.length}`;box.textContent=k?steps[k-1]:'Эхлэл: «Дараах» товчоор алхам алхмаар үзнэ.'};
+   sec.querySelector('.bar').addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;
+    if(a==='first')k=0;else if(a==='prev')k=Math.max(0,k-1);else if(a==='next')k=Math.min(steps.length,k+1);else k=steps.length;show()});
+   show();
+  }
+  if(location.hash)document.querySelector(location.hash)?.scrollIntoView();
+ }catch(e){out.innerHTML='<p>Зураг ачаалж чадсангүй. Хуудсаа дахин ачаална уу.</p>';console.error(e)}
+})();
+}
+</script>
+</body></html>
